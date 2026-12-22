@@ -1,0 +1,57 @@
+project:
+  name: TermalHDR
+  model_name: HDR-IRNet
+  seed: 42
+  output_dir: outputs
+
+data:
+  dataset_root: data/FLIR_ADAS_v2
+  train_split: images_thermal_train
+  val_split: images_thermal_val
+  image_size: [512, 640]  # [H, W] - FLIR ADAS native thermal resolution
+  require_high_bit: true
+  # FLIR ADAS ana sınıfları (subset veya tam 15 sınıf destekli)
+  target_classes:
+    - person
+    - bike
+    - car
+    - motor
+    - bus
+    - truck
+    - light
+    - sign
+
+hdr_layer:
+  num_bands: 8
+  norm_mode: quantile_dual  # minmax | log_minmax | sensor_max | quantile | quantile_dual (v3)
+  max_dn: 16383.0           # 14-bit FLIR pre-AGC tavanı (16-bit için 65535.0)
+  use_log_branch: true
+  use_residual_skip: true
+  init_slope: 8.0
+  q_low: 0.01               # P1 alt kesim: aşırı soğuk ölü piksellere karşı dayanıklı
+  q_high: 0.99              # P99 üst kesim: far/egzoz sıcak noktalarının sahneyi ezmesini engeller
+  b_min: 0.05               # Öğrenilen S-eğrisi eşikleri [0.05, 0.95] dışına çıkamaz
+  b_max: 0.95
+  use_scene_adaptive: true  # Bimodal dar/geniş DR sahnelere göre dinamik (Δb_c, Δk_c)
+  robust_output_stretch: true # Çıktı Pseudo-RGB'de P0.5-P99.5 kanal germesi
+  min_band_gap: 0.05        # S-eğrilerinin üst üste çökmesini engelleyen yayılım eşiği
+
+detector:
+  backbone: fasterrcnn_resnet50_fpn_v2  # fasterrcnn_mobilenet_v3_large_fpn | fcos_resnet50_fpn | fasterrcnn_resnet50_fpn_v2
+  pretrained_backbone: true
+  freeze_backbone: false  # true: yalnızca HDR ön katman + head eğitilir; false: joint fine-tuning
+  trainable_backbone_layers: 5  # 5: conv1 + layer1..4 tamamen açık (termal/pseudo-RGB adaptasyonu için kritik!)
+  min_size: 640           # v1.1 (0.745 mAP) çözünürlüğü; küçük hedefler (light/sign/motor/uzak person) için
+  max_size: 800
+
+train:
+  epochs: 20
+  batch_size: 8           # Efektif batch size=8 (T4 için --batch-size 4 --grad-accum 2 ile aynı matematiksel adım)
+  grad_accum: 1
+  warmup_epochs: 2        # İlk 2 epoch lineer warmup (0.1x -> 1.0x LR), ardından CosineAnnealingLR
+  augment: true           # Thermal-safe geometrik artırma (hflip + hafif scale-crop; DN fiziğini bozmaz)
+  lr_hdr: 0.01            # Öğrenilebilir eğri parametreleri için yüksek öğrenme oranı
+  lr_detector: 0.0002     # Omurga / tespit başlığı için düşük fine-tune oranı
+  weight_decay: 0.0001
+  num_workers: 0          # Windows güvenliği için varsayılan 0 (Linux/Colab'da CLI --num-workers 2)
+  amp: true               # FP16 karma duyarlılık (HDR ön katman FP32 kalır)

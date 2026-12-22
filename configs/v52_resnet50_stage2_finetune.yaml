@@ -1,0 +1,81 @@
+project:
+  name: TermalHDR
+  model_name: HDR-IRNet-v5.2-Stage2-FineTune-ResNet50
+  seed: 42
+  output_dir: outputs
+
+data:
+  dataset_root: data/FLIR_ADAS_v2
+  train_split: images_thermal_train
+  val_split: images_thermal_val
+  image_size: [512, 640]
+  require_high_bit: true
+  target_classes:
+    - person
+    - bike
+    - car
+    - motor
+    - bus
+    - truck
+    - light
+    - sign
+
+hdr_layer:
+  num_bands: 8
+  norm_mode: gamma_cdf
+  max_dn: 16383.0
+  use_log_branch: true
+  use_residual_skip: true
+  init_slope: 10.0
+  q_low: 0.01
+  q_high: 0.99
+  b_min: 0.05
+  b_max: 0.95
+  use_scene_adaptive: true
+  robust_output_stretch: true
+  min_band_gap: 0.05
+  init_gamma: 0.50
+  gamma_bins: 128
+  use_dde: true
+  init_detail_gain: 0.20
+  init_noise_floor_ratio: 0.04
+  band_mode: bandpass
+  # v5.1 Ultra-Light Spatial U-Net (27,722 params)
+  use_spatial_unet: true
+  spatial_unet_channels: 16
+  spatial_unet_downsample: 2
+  spatial_unet_depthwise: true
+  spatial_unet_amp: true
+  init_proj_mode: spectral
+  proj_decorr_weight: 0.5
+  rgb_corr_weight: 8.0
+  # v5.2 Plateau Floor + Gain-Only DR-Gate (Council-verified)
+  use_plateau_floor: true
+  init_span_floor: 700.0
+  pmf_plateau_max: 0.08
+  use_dr_gate: true
+  init_dr_gate_tau: 700.0
+  init_dr_gate_alpha: 1.0
+  dr_gate_min_scale: 0.25
+
+detector:
+  backbone: fasterrcnn_resnet50_fpn_v2
+  pretrained_backbone: false
+  freeze_backbone: false
+  freeze_detector: false
+  trainable_backbone_layers: 5
+  min_size: 640
+  max_size: 800
+
+train:
+  epochs: 6
+  batch_size: 8
+  grad_accum: 1
+  warmup_epochs: 1
+  augment: true
+  lr_hdr: 0.0005
+  lr_spatial_unet: 0.0001
+  lr_detector: 0.00002
+  weight_decay: 0.0001
+  num_workers: 4
+  amp: true

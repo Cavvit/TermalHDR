@@ -1,0 +1,147 @@
+[16:41:59] === TermalHDR Final Literature Eval START | Device=cuda | Models=9 ===
+[16:41:59] Models: 8bit_jpg, 8bit_minmax, v4_0, v4_1, v4_2, v5_0, v5_1, v5_2_s1, v5_2
+[16:41:59] OutDir: C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[16:42:07] Val split ready: 1465 frames | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[16:42:07] Reused DR stats from val_dr_stats.csv (1465 frames)
+[16:42:07]   Slice all_val             : 1465 frames
+[16:42:07]   Slice normal_dr_bottom50  :  733 frames
+[16:42:07]   Slice high_dr_top20       :  293 frames
+[16:42:07]   Slice high_dr_top10       :  148 frames
+[16:42:07]   Slice robust_hdr_top20    :  293 frames
+[16:42:07]   Slice hotspot_top20       :  293 frames
+[16:42:07]   Slice hotspot_top10       :  147 frames
+[16:42:08] [1/9] 8bit_jpg     | DRIVE CACHE REUSED -> 8bit_jpg.pt
+[16:42:08] [2/9] 8bit_minmax  | DRIVE CACHE REUSED -> 8bit_minmax.pt
+[16:42:08] [3/9] v4_0         | DRIVE CACHE REUSED -> v4_0.pt
+[16:42:08] [4/9] v4_1         | Running GPU inference (hdr_irnet_best.pt)...
+[16:45:44] [4/9] v4_1         | SAVED v4_1.pt | 6.8 FPS (215.7s)
+[16:45:44] [5/9] v4_2         | Running GPU inference (hdr_irnet_best.pt)...
+[16:49:14] [5/9] v4_2         | SAVED v4_2.pt | 7.0 FPS (210.0s)
+[16:49:14] [6/9] v5_0         | Running GPU inference (hdr_irnet_best.pt)...
+[16:53:13] [6/9] v5_0         | SAVED v5_0.pt | 6.2 FPS (239.3s)
+[16:53:13] [7/9] v5_1         | DRIVE CACHE REUSED -> v5_1.pt
+[16:53:13] [8/9] v5_2_s1      | Running GPU inference (hdr_irnet_best.pt)...
+[16:57:00] [8/9] v5_2_s1      | SAVED v5_2_s1.pt | 6.5 FPS (226.8s)
+[16:57:00] [9/9] v5_2         | DRIVE CACHE REUSED -> v5_2.pt
+[16:57:00] === STAGE B: Computing Literature Metrics (COCO, LRP, TIDE, LAMR, Bootstrap) ===
+[17:03:01]   Scored slice all_val              (1465 frames) in 361.3s
+[17:06:04]   Scored slice normal_dr_bottom50   ( 733 frames) in 182.2s
+[17:07:18]   Scored slice high_dr_top20        ( 293 frames) in 74.6s
+[17:07:56]   Scored slice high_dr_top10        ( 148 frames) in 37.5s
+[17:08:54]   Scored slice robust_hdr_top20     ( 293 frames) in 58.6s
+[17:10:17]   Scored slice hotspot_top20        ( 293 frames) in 82.5s
+[17:10:58]   Scored slice hotspot_top10        ( 147 frames) in 41.0s
+[17:11:09] Paired Bootstrap done (3 pairs x 4 slices, B=1000)
+[17:11:09] Saved JSON, CSV, and Markdown summary.
+[17:11:13] Saved fig1..fig5 in C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[17:11:13] === ALL DONE in 852.6s (Stage B) ===
+[11:42:46] === TermalHDR Final Literature Eval START | Device=cuda | Models=9 ===
+[11:42:46] Models: 8bit_jpg, 8bit_minmax, v4_0, v4_1, v4_2, v5_0, v5_1, v5_2_s1, v5_2
+[11:42:46] OutDir: C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[11:42:55] Val split ready: 1465 frames | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[11:42:55] Reused DR stats from val_dr_stats.csv (1465 frames)
+[11:42:55]   Slice all_val             : 1465 frames
+[11:42:55]   Slice normal_dr_bottom50  :  733 frames
+[11:42:55]   Slice high_dr_top20       :  293 frames
+[11:42:55]   Slice high_dr_top10       :  148 frames
+[11:42:55]   Slice robust_hdr_top20    :  293 frames
+[11:42:55]   Slice hotspot_top20       :  293 frames
+[11:42:55]   Slice hotspot_top10       :  147 frames
+[11:42:55] [1/9] 8bit_jpg     | LOCAL CACHE HIT (1465 frames)
+[11:42:55] [2/9] 8bit_minmax  | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [3/9] v4_0         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [4/9] v4_1         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [5/9] v4_2         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [6/9] v5_0         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [7/9] v5_1         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [8/9] v5_2_s1      | LOCAL CACHE HIT (1465 frames)
+[11:42:56] [9/9] v5_2         | LOCAL CACHE HIT (1465 frames)
+[11:42:56] === STAGE B: Computing Literature Metrics (COCO, LRP, TIDE, LAMR, Bootstrap) ===
+[11:48:30] === TermalHDR Final Literature Eval START | Device=cuda | Models=11 ===
+[11:48:30] Models: 8bit_jpg, 8bit_minmax, v4_0, v4_1, v4_2, v5_0, v5_1, v5_2_s1, v5_2, v5_2_2, v5_2_2_cd
+[11:48:30] OutDir: C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[11:48:42] Val split ready: 1465 frames | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[11:48:42] Reused DR stats from val_dr_stats.csv (1465 frames)
+[11:48:42]   Slice all_val             : 1465 frames
+[11:48:42]   Slice normal_dr_bottom50  :  733 frames
+[11:48:42]   Slice high_dr_top20       :  293 frames
+[11:48:42]   Slice high_dr_top10       :  148 frames
+[11:48:42]   Slice robust_hdr_top20    :  293 frames
+[11:48:42]   Slice hotspot_top20       :  293 frames
+[11:48:42]   Slice hotspot_top10       :  147 frames
+[11:48:42] [1/11] 8bit_jpg     | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [2/11] 8bit_minmax  | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [3/11] v4_0         | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [4/11] v4_1         | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [5/11] v4_2         | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [6/11] v5_0         | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [7/11] v5_1         | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [8/11] v5_2_s1      | LOCAL CACHE HIT (1465 frames)
+[11:48:42] [9/11] v5_2         | LOCAL CACHE HIT (1465 frames)
+[11:48:46] [10/11] v5_2_2       | DRIVE CACHE REUSED -> v5_2_2.pt
+[11:48:48] [11/11] v5_2_2_cd    | DRIVE CACHE REUSED -> v5_2_2_cd.pt
+[11:48:48] === STAGE B: Computing Literature Metrics (COCO, LRP, TIDE, LAMR, Bootstrap) ===
+[11:57:10]   Scored slice all_val              (1465 frames) in 502.1s
+[12:00:53]   Scored slice normal_dr_bottom50   ( 733 frames) in 223.0s
+[12:02:30]   Scored slice high_dr_top20        ( 293 frames) in 97.0s
+[12:03:16]   Scored slice high_dr_top10        ( 148 frames) in 46.2s
+[12:04:27]   Scored slice robust_hdr_top20     ( 293 frames) in 70.4s
+[12:06:07]   Scored slice hotspot_top20        ( 293 frames) in 100.6s
+[12:06:57]   Scored slice hotspot_top10        ( 147 frames) in 50.0s
+[12:07:25] Paired Bootstrap done (7 pairs x 4 slices, B=1000)
+[12:07:25] Saved JSON, CSV, and Markdown summary.
+[12:07:30] Saved fig1..fig5 in C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[12:07:30] === ALL DONE in 1121.7s (Stage B) ===
+[17:55:13] === TermalHDR Final Literature Eval START | Device=cuda | Models=13 ===
+[17:55:13] Models: 8bit_jpg, 8bit_minmax, v4_0, v4_1, v4_2, v5_0, v5_1, v5_2_s1, v5_2, v5_2_2, v5_2_2_cd, v6_0, v6_0_lrp
+[17:55:13] OutDir: C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[17:55:24] Val split ready: 1465 frames | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[17:55:24] Reused DR stats from val_dr_stats.csv (1465 frames)
+[17:55:24]   Slice all_val             : 1465 frames
+[17:55:24]   Slice normal_dr_bottom50  :  733 frames
+[17:55:24]   Slice high_dr_top20       :  293 frames
+[17:55:24]   Slice high_dr_top10       :  148 frames
+[17:55:24]   Slice robust_hdr_top20    :  293 frames
+[17:55:24]   Slice hotspot_top20       :  293 frames
+[17:55:24]   Slice hotspot_top10       :  147 frames
+[17:55:24] [1/13] 8bit_jpg     | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [2/13] 8bit_minmax  | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [3/13] v4_0         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [4/13] v4_1         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [5/13] v4_2         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [6/13] v5_0         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [7/13] v5_1         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [8/13] v5_2_s1      | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [9/13] v5_2         | LOCAL CACHE HIT (1465 frames)
+[17:55:24] [10/13] v5_2_2       | LOCAL CACHE HIT (1465 frames)
+[17:55:25] [11/13] v5_2_2_cd    | LOCAL CACHE HIT (1465 frames)
+[17:55:27] [12/13] v6_0         | DRIVE CACHE REUSED -> v6_0.pt
+[17:55:27] [13/13] v6_0_lrp     | Running GPU inference (hdr_irnet_best_lrp.pt)...
+[18:01:23] [13/13] v6_0_lrp     | SAVED v6_0_lrp.pt | 6.0 FPS (356.2s)
+[18:01:23] === STAGE B: Computing Literature Metrics (COCO, LRP, TIDE, LAMR, Bootstrap) ===
+[18:10:02]   Scored slice all_val              (1465 frames) in 518.5s
+[18:14:27]   Scored slice normal_dr_bottom50   ( 733 frames) in 265.0s
+[18:16:15]   Scored slice high_dr_top20        ( 293 frames) in 108.3s
+[18:17:09]   Scored slice high_dr_top10        ( 148 frames) in 54.5s
+[18:18:32]   Scored slice robust_hdr_top20     ( 293 frames) in 82.9s
+[18:20:32]   Scored slice hotspot_top20        ( 293 frames) in 119.4s
+[18:21:31]   Scored slice hotspot_top10        ( 147 frames) in 59.2s
+[18:22:11] Paired Bootstrap done (10 pairs x 4 slices, B=1000)
+[18:22:11] Saved JSON, CSV, and Markdown summary.
+[18:22:16] Saved fig1..fig5 in C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[18:22:16] === ALL DONE in 1253.3s (Stage B) ===
+[23:16:10] === TermalHDR Final Literature Eval START | Device=cuda | Models=1 ===
+[23:16:10] Models: 8bit_jpg_ep50
+[23:16:10] OutDir: C:\Users\cavit\Desktop\AgyDesk_Belgeler\Alanlar\Donem_7\Secmeli_Tasarim\Deney_Sonuclari\final_literature_eval
+[23:16:17] Val split ready: 1465 frames | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[23:16:17] Reused DR stats from val_dr_stats.csv (1465 frames)
+[23:16:17]   Slice all_val             : 1465 frames
+[23:16:17]   Slice normal_dr_bottom50  :  733 frames
+[23:16:17]   Slice high_dr_top20       :  293 frames
+[23:16:17]   Slice high_dr_top10       :  148 frames
+[23:16:17]   Slice robust_hdr_top20    :  293 frames
+[23:16:17]   Slice hotspot_top20       :  293 frames
+[23:16:17]   Slice hotspot_top10       :  147 frames
+[23:16:17] [1/1] 8bit_jpg_ep50 | Running GPU inference (8bit_jpg_last.pt)...
+[23:20:49] [1/1] 8bit_jpg_ep50 | SAVED 8bit_jpg_ep50.pt | 6.4 FPS (272.3s)
+[23:20:49] Stage A complete (--stage-a-only). Exiting.

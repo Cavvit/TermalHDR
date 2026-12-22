@@ -1,0 +1,15 @@
+# TermalHDR (HDR-IRNet) - Sayzek Konu 47
+# PyTorch + CUDA ortamı (GTX 1660 Ti 6GB / Colab T4 uyumlu)
+torch>=2.3.0
+torchvision>=0.18.0
+numpy>=1.26.0
+opencv-python>=4.9.0
+tifffile>=2024.2.12
+pillow>=10.3.0
+matplotlib>=3.8.0
+PyYAML>=6.0.1
+tqdm>=4.66.0
+pytest>=8.0.0
+# İsteğe bağlı: Kaggle indirme veya YOLOv8 entegrasyonu için
+# kaggle>=1.6.0
+# ultralytics>=8.2.0
