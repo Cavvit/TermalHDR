@@ -7,8 +7,8 @@ __pycache__/
 *.egg-info/
 
 # Datasets & Model Weights (kept out of git)
-data/
-outputs/
+/data/
+/outputs/
 *.pt
 *.pth
 *.ckpt
