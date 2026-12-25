@@ -52,6 +52,7 @@ from eval_high_dr import (  # noqa: E402
     collect_predictions,
     compute_val_dr_stats,
 )
+from train_compare import extract_video_sequence_id  # noqa: E402
 from termalhdr.data import discover_flir_splits  # noqa: E402
 from termalhdr.eval.metrics import (  # noqa: E402
     _box_iou_np,
@@ -243,6 +244,152 @@ def get_model_registry() -> List[ModelSpec]:
             ckpt_rel="run_v60_ychroma_resnet50_50ep/hdr_irnet_best_lrp.pt",
             drive_cache_rel=None,
             color="#7c3aed",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v6_1",
+            label="HDR-IRNet v6.1 Y-ChromaFast (best moLRP)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_best_molrp.pt",
+            drive_cache_rel=None,
+            color="#059669",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v6_1_ep50",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Ep50 Last)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_last.pt",
+            drive_cache_rel=None,
+            color="#10b981",
+            optional=True,
+        ),
+    ]
+
+
+def get_official_clean_registry() -> List[ModelSpec]:
+    """Leak-free official Teledyne FLIR ADAS v2 50-epoch models under symmetric checkpoint rules."""
+    return [
+        ModelSpec(
+            key="8bit_jpg_1_best",
+            label="8-bit JPG Official (Best mAP@0.5)",
+            variant="8bit_jpg",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_jpg_best.pt",
+            drive_cache_rel=None,
+            color="#64748b",
+            optional=True,
+        ),
+        ModelSpec(
+            key="8bit_jpg_1_molrp",
+            label="8-bit JPG Official (Best moLRP)",
+            variant="8bit_jpg",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_jpg_best_molrp.pt",
+            drive_cache_rel=None,
+            color="#475569",
+            optional=True,
+        ),
+        ModelSpec(
+            key="8bit_jpg_1_ep50",
+            label="8-bit JPG Official (Ep50 Last)",
+            variant="8bit_jpg",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_jpg_last.pt",
+            drive_cache_rel=None,
+            color="#334155",
+            optional=True,
+        ),
+        ModelSpec(
+            key="8bit_minmax_1_best",
+            label="8-bit MinMax Official (Best mAP@0.5)",
+            variant="8bit_minmax",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_minmax_best.pt",
+            drive_cache_rel=None,
+            color="#0ea5e9",
+            optional=True,
+        ),
+        ModelSpec(
+            key="8bit_minmax_1_molrp",
+            label="8-bit MinMax Official (Best moLRP)",
+            variant="8bit_minmax",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_minmax_best_molrp.pt",
+            drive_cache_rel=None,
+            color="#0284c7",
+            optional=True,
+        ),
+        ModelSpec(
+            key="8bit_minmax_1_ep50",
+            label="8-bit MinMax Official (Ep50 Last)",
+            variant="8bit_minmax",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_minmax_last.pt",
+            drive_cache_rel=None,
+            color="#0369a1",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v6_1_best",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Best mAP@0.5, 29p)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_best.pt",
+            drive_cache_rel=None,
+            color="#10b981",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v6_1_molrp",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Best moLRP, 29p)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_best_molrp.pt",
+            drive_cache_rel=None,
+            color="#059669",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v6_1_ep50",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Ep50 Last, 29p)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_last.pt",
+            drive_cache_rel=None,
+            color="#047857",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v5_2_2_1_best",
+            label="HDR-IRNet v5.2.2.1 SpatialHDRUNet (Best mAP@0.5, 27.7K)",
+            variant="hdr_irnet",
+            config_rel="configs/v522_resnet50.yaml",
+            ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_best.pt",
+            drive_cache_rel=None,
+            color="#f59e0b",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v5_2_2_1_molrp",
+            label="HDR-IRNet v5.2.2.1 SpatialHDRUNet (Best moLRP, 27.7K)",
+            variant="hdr_irnet",
+            config_rel="configs/v522_resnet50.yaml",
+            ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_best_molrp.pt",
+            drive_cache_rel=None,
+            color="#d97706",
+            optional=True,
+        ),
+        ModelSpec(
+            key="v5_2_2_1_ep50",
+            label="HDR-IRNet v5.2.2.1 SpatialHDRUNet (Ep50 Last, 27.7K)",
+            variant="hdr_irnet",
+            config_rel="configs/v522_resnet50.yaml",
+            ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_last.pt",
+            drive_cache_rel=None,
+            color="#b45309",
             optional=True,
         ),
     ]
@@ -882,11 +1029,29 @@ def run_paired_bootstrap(
     n_boot: int = 1000,
     seed: int = 42,
     iou_threshold: float = 0.50,
+    cluster_ids: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
-    """Paired bootstrap over frames for d(uLRP_Score@0.50) and d(Micro_F1@0.50)."""
-    n = len(counts_a)
-    if n == 0:
+    """Paired bootstrap over frames or video-sequence clusters for d(uLRP_Score@0.50) and d(Micro_F1@0.50)."""
+    n_frames = len(counts_a)
+    if n_frames == 0:
         return {}
+    unit = "frame"
+    arr_a = counts_a
+    arr_b = counts_b
+    if cluster_ids is not None and len(cluster_ids) == n_frames:
+        uniq = sorted(set(cluster_ids))
+        if len(uniq) >= 2:
+            unit = "sequence"
+            c_idx = {u: i for i, u in enumerate(uniq)}
+            agg_a = np.zeros((len(uniq), 4), dtype=np.float64)
+            agg_b = np.zeros((len(uniq), 4), dtype=np.float64)
+            for fi, cid in enumerate(cluster_ids):
+                gi = c_idx[cid]
+                agg_a[gi] += counts_a[fi]
+                agg_b[gi] += counts_b[fi]
+            arr_a = agg_a
+            arr_b = agg_b
+    n = len(arr_a)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, n, size=(n_boot, n))
     denom_tau = max(1.0 - iou_threshold, 1e-9)
@@ -899,11 +1064,11 @@ def run_paired_bootstrap(
         f1 = 100.0 * np.where((2 * tp + fp + fn) > 0, (2 * tp) / np.maximum(2 * tp + fp + fn, 1.0), 0.0)
         return lrp_score, f1
 
-    obs_a_lrp, obs_a_f1 = _scores_from_totals(counts_a.sum(axis=0))
-    obs_b_lrp, obs_b_f1 = _scores_from_totals(counts_b.sum(axis=0))
+    obs_a_lrp, obs_a_f1 = _scores_from_totals(arr_a.sum(axis=0))
+    obs_b_lrp, obs_b_f1 = _scores_from_totals(arr_b.sum(axis=0))
 
-    boot_a = counts_a[idx].sum(axis=1)  # [B, 4]
-    boot_b = counts_b[idx].sum(axis=1)
+    boot_a = arr_a[idx].sum(axis=1)  # [B, 4]
+    boot_b = arr_b[idx].sum(axis=1)
     a_lrp, a_f1 = _scores_from_totals(boot_a)
     b_lrp, b_f1 = _scores_from_totals(boot_b)
 
@@ -923,7 +1088,9 @@ def run_paired_bootstrap(
         }
 
     return {
-        "n_frames": int(n),
+        "n_frames": int(n_frames),
+        "n_clusters": int(n),
+        "bootstrap_unit": unit,
         "n_boot": int(n_boot),
         "d_uLRP_Score_050": _summarize(float(obs_a_lrp - obs_b_lrp), d_lrp),
         "d_Micro_F1_050": _summarize(float(obs_a_f1 - obs_b_f1), d_f1),
@@ -1257,6 +1424,22 @@ def main() -> None:
     parser.add_argument("--stage-a-only", action="store_true", help="Only build prediction caches")
     parser.add_argument("--stage-b-only", action="store_true", help="Skip GPU inference; use existing caches")
     parser.add_argument("--force-infer", action="store_true", help="Ignore existing caches and re-run GPU inference")
+    parser.add_argument("--split-mode", type=str, default="frame", choices=["frame", "sequence"])
+    parser.add_argument(
+        "--eval-split",
+        type=str,
+        default="auto",
+        choices=["auto", "val", "test", "train_holdout"],
+        help="Dataset split to evaluate ('val' = images_thermal_val, 'test' = video_thermal_test)",
+    )
+    parser.add_argument(
+        "--registry",
+        type=str,
+        default="legacy",
+        choices=["legacy", "official", "all"],
+        help="Model registry ('official' = clean leak-free 50ep models; 'legacy' = Phase 1 13+ models)",
+    )
+    parser.add_argument("--sequence-bootstrap", action="store_true", help="Cluster paired bootstrap by video sequence")
     args = parser.parse_args()
 
     out_dir: Path = args.out_dir
@@ -1265,7 +1448,17 @@ def main() -> None:
     logger = TeeLogger(out_dir / "run.log")
 
     try:
-        registry = get_model_registry()
+        if args.registry == "official":
+            registry = get_official_clean_registry()
+        elif args.registry == "all":
+            seen_keys = set()
+            registry = []
+            for sp in get_official_clean_registry() + get_model_registry():
+                if sp.key not in seen_keys:
+                    seen_keys.add(sp.key)
+                    registry.append(sp)
+        else:
+            registry = get_model_registry()
         if args.models.strip().lower() == "all":
             specs: List[ModelSpec] = []
             for sp in registry:
@@ -1291,11 +1484,21 @@ def main() -> None:
         splits = discover_flir_splits(args.data_root)
         variants_needed = list(dict.fromkeys(sp.variant for sp in specs))
         val_ds_map, val_samples_map, class_names = _build_aligned_val_datasets(
-            splits, variants_needed, target_classes, seed, max_val=args.max_val
+            splits,
+            variants_needed,
+            target_classes,
+            seed,
+            max_val=args.max_val,
+            split_mode=args.split_mode,
+            eval_split=args.eval_split,
         )
         val_16_samples = val_samples_map.get("hdr_irnet") or val_samples_map["_16bit_ref"]
+        id_to_seq = {int(s["image_id"]): extract_video_sequence_id(str(s.get("file_name", ""))) for s in val_16_samples}
         expected_ids = {int(s["image_id"]) for s in val_16_samples}
-        logger.log(f"Val split ready: {len(expected_ids)} frames | classes={class_names}")
+        logger.log(
+            f"Eval split ({args.eval_split}) ready: {len(expected_ids)} frames "
+            f"({len(set(id_to_seq.values()))} sequences) | classes={class_names}"
+        )
 
         # DR stats & 7 slices (reuse val_dr_stats.csv if full 1,465 split matches)
         dr_rows: Optional[List[Dict[str, Any]]] = None
@@ -1499,6 +1702,23 @@ def main() -> None:
         boot_pairs = []
         avail = {sp.key for sp in specs}
         for a, b in [
+            ("v6_1_best", "8bit_jpg_1_best"),
+            ("v6_1_best", "8bit_minmax_1_best"),
+            ("v6_1_molrp", "8bit_jpg_1_molrp"),
+            ("v6_1_molrp", "8bit_minmax_1_molrp"),
+            ("v6_1_ep50", "8bit_jpg_1_ep50"),
+            ("v6_1_ep50", "8bit_minmax_1_ep50"),
+            ("v5_2_2_1_best", "8bit_jpg_1_best"),
+            ("v5_2_2_1_molrp", "8bit_jpg_1_molrp"),
+            ("v5_2_2_1_ep50", "8bit_jpg_1_ep50"),
+            ("v6_1_molrp", "v5_2_2_1_molrp"),
+            ("v6_1_ep50", "v5_2_2_1_ep50"),
+            ("v6_1", "8bit_jpg_ep50"),
+            ("v6_1", "8bit_minmax_ep50"),
+            ("v6_1_ep50", "8bit_jpg_ep50"),
+            ("v6_0_lrp", "8bit_jpg_ep50"),
+            ("v5_2_2_cd", "8bit_jpg_ep50"),
+            ("8bit_jpg_ep50", "8bit_jpg"),
             ("v6_0_lrp", "8bit_jpg"),
             ("v6_0_lrp", "v5_2_2_cd"),
             ("v6_0", "8bit_jpg"),
@@ -1519,13 +1739,14 @@ def main() -> None:
             results["bootstrap"][pair_key] = {}
             for sl in boot_slices:
                 ordered_ids = sorted(iid for iid in slices[sl] if iid in gts_ref)
+                cluster_list = [id_to_seq[iid] for iid in ordered_ids] if args.sequence_bootstrap else None
                 ca_8 = _per_frame_lrp_counts(preds_all[a], gts_ref, ordered_ids, None)
                 cb_8 = _per_frame_lrp_counts(preds_all[b], gts_ref, ordered_ids, None)
                 ca_v = _per_frame_lrp_counts(preds_all[a], gts_ref, ordered_ids, vru_cids)
                 cb_v = _per_frame_lrp_counts(preds_all[b], gts_ref, ordered_ids, vru_cids)
                 results["bootstrap"][pair_key][sl] = {
-                    "all_8": run_paired_bootstrap(ca_8, cb_8, n_boot=args.boot_iters, seed=42),
-                    "vru_3": run_paired_bootstrap(ca_v, cb_v, n_boot=args.boot_iters, seed=42),
+                    "all_8": run_paired_bootstrap(ca_8, cb_8, n_boot=args.boot_iters, seed=42, cluster_ids=cluster_list),
+                    "vru_3": run_paired_bootstrap(ca_v, cb_v, n_boot=args.boot_iters, seed=42, cluster_ids=cluster_list),
                 }
         logger.log(f"Paired Bootstrap done ({len(boot_pairs)} pairs x {len(boot_slices)} slices, B={args.boot_iters})")
 

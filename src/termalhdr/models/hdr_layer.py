@@ -896,7 +896,7 @@ class LearnableYChromaHDR(nn.Module):
       - v5.2.2 highlight_tail (log P99+) injected cleanly into Luminance (Y)
       - Learnable bounded 6-anchor Soft-Ironbow 3D color curve (Cr, Cb)
         so all 3 RGB channels move harmoniously without splitting objects.
-    ~29 learnable parameters, ~3.8-4.5 ms on GTX 1660 Ti (~4x faster than v5.2.2).
+    ~30 learnable parameters (~8.5 ms on GTX 1660 Ti FP32; see LearnableYChromaHDRv61 for <2 ms).
     """
 
     _SOFT_IRONBOW_ANCHORS = [
@@ -938,6 +938,7 @@ class LearnableYChromaHDR(nn.Module):
         self.local_contrast_kernel = int(local_contrast_kernel)
         self.palette_delta_max = float(palette_delta_max)
         self.palette_reg_weight = float(palette_reg_weight)
+        self.reg_loss_is_prescaled = True
         self.q_low = float(q_low)
         self.q_high = float(q_high)
         self.spatial_unet = None  # Compatibility with HDRIRNetDetector.parameter_groups
@@ -1153,6 +1154,69 @@ class LearnableYChromaHDR(nn.Module):
         return torch.stack([r, g, b], dim=1)
 
     @torch.no_grad()
+    def encode_luma(self, x_raw: torch.Tensor) -> torch.Tensor:
+        """Return 1-channel [B, 1, H, W] luminance Y after gamma-CDF, DDE, local contrast, and highlight tail."""
+        inter = self.forward_with_intermediates(x_raw)
+        return inter["x_norm_dde"]  # type: ignore[return-value]
+
+    @torch.no_grad()
+    def forward_with_intermediates(self, x_raw: torch.Tensor) -> Dict[str, object]:
+        """Capture intermediate tensors in a Live-Studio-compatible schema without altering state_dict."""
+        if x_raw.ndim == 3:
+            x_raw = x_raw.unsqueeze(1)
+        x = x_raw.float()
+        flat = x.flatten(2)
+        x_min = flat.amin(dim=-1).unsqueeze(-1).unsqueeze(-1)
+        x_max = flat.amax(dim=-1).unsqueeze(-1).unsqueeze(-1)
+        qs = torch.tensor([0.005, self.q_low, 0.5, self.q_high, 0.995], device=x.device, dtype=x.dtype)
+        qv = torch.quantile(flat, qs, dim=-1)
+        q005, q_lo, q_mid, q_hi, q995 = [qv[i].unsqueeze(-1).unsqueeze(-1) for i in range(5)]
+        body_span = torch.clamp(q_hi - q_lo, min=1.0)
+        full_span = torch.clamp(x_max - x_min, min=1e-6)
+
+        g_dr = torch.sigmoid(self.dr_gate_alpha_value() * (body_span - self.dr_gate_tau_value()) / 250.0)
+        mod_scale = self.dr_gate_min_scale + (1.0 - self.dr_gate_min_scale) * g_dr
+        base_cdf = self._plateau_gamma_cdf(x, q005, q995)
+        z_rgb = self.forward(x)
+        y_luma = (0.299 * z_rgb[:, 0:1] + 0.587 * z_rgb[:, 1:2] + 0.114 * z_rgb[:, 2:3]).clamp(0.0, 1.0)
+        hi_excess = F.relu(x - q_hi)
+        x_hi_tail = torch.log1p(hi_excess) / torch.log1p(torch.clamp(x_max - q_hi, min=1.0))
+        x_log = torch.log1p(torch.clamp(x - x_min, min=0.0)) / torch.log1p(full_span)
+
+        b_knots = torch.linspace(0.10, 0.90, steps=8, device=x.device, dtype=x.dtype).view(1, 8, 1, 1)
+        pseudo_bands = torch.exp(-0.5 * ((base_cdf - b_knots) / 0.10).pow(2))
+        return {
+            "raw": x,
+            "x_norm_pre_dde": base_cdf,
+            "x_norm_dde": y_luma,
+            "bands": pseudo_bands,
+            "x_hi_tail": x_hi_tail,
+            "x_log": x_log,
+            "attn_mod": None,
+            "gain_mod": None,
+            "offset_mod": None,
+            "base_rgb": z_rgb,
+            "raw_rgb": z_rgb,
+            "z_rgb": z_rgb,
+            "stats": {
+                "x_min": float(x_min[0].item()),
+                "x_max": float(x_max[0].item()),
+                "q_lo": float(q_lo[0].item()),
+                "q_mid": float(q_mid[0].item()),
+                "q_hi": float(q_hi[0].item()),
+                "gamma": float(self.gamma_value().item()),
+                "detail_gain": float(self.detail_gain_value().item()),
+                "noise_floor_ratio": float(self.noise_floor_ratio_value().item()),
+                "residual_weight": float(mod_scale[0].item()),
+                "b_eff": [round(float(v), 4) for v in b_knots.view(-1).tolist()],
+                "k_eff": [10.0] * 8,
+                "mean_abs_attn": 0.0,
+                "mean_abs_gain": 0.0,
+                "mean_abs_offset": 0.0,
+            },
+        }
+
+    @torch.no_grad()
     def describe_parameters(self) -> Dict[str, List[float]]:
         w = F.softmax(self.dde_mix, dim=0)
         return {
@@ -1172,10 +1236,325 @@ class LearnableYChromaHDR(nn.Module):
         }
 
 
+class LearnableYChromaHDRv61(nn.Module):
+    """v6.1 Y-Chroma+ (Bug-Fixed & Fast): Pure-GPU Differentiable 16-bit -> Pseudo-RGB Frontend.
+
+    Fixes 4 verified bottlenecks from v6.0 audit:
+      1. Removes dead 31x31 local_contrast_gain branch (converged to 0.0237 in v6.0).
+      2. Removes destructive final [P0.5, P99.5] y_sharp re-stretch that undid span_floor_dn
+         on narrow-DR frames and re-clipped >P99.5 hotspots; routes highlight_tail into
+         both Luminance (Y) and Chrominance (Cr, Cb).
+      3. Widens saturated parameter bounds (span_floor up to 2500 DN, detail_gain up to 0.65,
+         dr_gate_tau in [150, 2500] DN) with calmer narrow-DR residual gating (min_scale=0.15).
+      4. Vectorizes batched histogram/CDF (no Python batch loop / torch.histc) and uses
+         4x4 strided subsampling for single-pass quantiles (<2 ms GPU frontend latency).
+    29 learnable parameters; regularization_loss() is pre-scaled by palette_reg_weight.
+    """
+
+    _SOFT_IRONBOW_ANCHORS = LearnableYChromaHDR._SOFT_IRONBOW_ANCHORS
+
+    def __init__(
+        self,
+        *,
+        gamma_bins: int = 128,
+        init_gamma: float = 0.60,
+        pmf_plateau_max: float = 0.05,
+        init_span_floor: float = 600.0,
+        init_dr_gate_tau: float = 800.0,
+        init_dr_gate_alpha: float = 1.0,
+        dr_gate_min_scale: float = 0.15,
+        init_detail_gain: float = 0.22,
+        init_noise_floor_ratio: float = 0.045,
+        init_highlight_gain: float = 0.10,
+        init_chroma_narrow: float = 0.55,
+        init_chroma_high: float = 0.95,
+        palette_delta_max: float = 0.12,
+        palette_reg_weight: float = 0.02,
+        q_low: float = 0.01,
+        q_high: float = 0.99,
+        quantile_stride: int = 4,
+        **_unused_kwargs,
+    ) -> None:
+        super().__init__()
+        self.gamma_bins = int(gamma_bins)
+        self.pmf_plateau_max = float(pmf_plateau_max)
+        self.dr_gate_min_scale = float(dr_gate_min_scale)
+        self.palette_delta_max = float(palette_delta_max)
+        self.palette_reg_weight = float(palette_reg_weight)
+        self.reg_loss_is_prescaled = True
+        self.q_low = float(q_low)
+        self.q_high = float(q_high)
+        self.quantile_stride = max(1, int(quantile_stride))
+        self.spatial_unet = None  # Compatibility with HDRIRNetDetector.parameter_groups
+
+        def _init_bounded(val: float, lo: float, hi: float) -> nn.Parameter:
+            u = max(0.01, min(0.99, (float(val) - lo) / max(hi - lo, 1e-6)))
+            return nn.Parameter(_logit(torch.tensor(u, dtype=torch.float32)))
+
+        self.raw_gamma = _init_bounded(init_gamma, 0.15, 0.95)
+        self.raw_span_floor = _init_bounded(init_span_floor, 100.0, 2500.0)
+        self.raw_dr_gate_tau = _init_bounded(init_dr_gate_tau, 150.0, 2500.0)
+        self.raw_dr_gate_alpha = _init_bounded(init_dr_gate_alpha, 0.4, 2.5)
+        self.raw_detail_gain = _init_bounded(init_detail_gain, 0.0, 0.65)
+        self.raw_noise_floor_ratio = _init_bounded(init_noise_floor_ratio, 0.01, 0.15)
+        self.dde_mix = nn.Parameter(torch.tensor([0.2, 0.0], dtype=torch.float32))
+        self.raw_highlight_gain = _init_bounded(init_highlight_gain, 0.0, 0.30)
+        self.raw_chroma_narrow = _init_bounded(init_chroma_narrow, 0.25, 1.00)
+        self.raw_chroma_high = _init_bounded(init_chroma_high, 0.45, 1.15)
+
+        self.register_buffer(
+            "base_palette",
+            torch.tensor(self._SOFT_IRONBOW_ANCHORS, dtype=torch.float32),
+        )
+        self.palette_delta = nn.Parameter(torch.zeros((6, 3), dtype=torch.float32))
+
+    def gamma_value(self) -> torch.Tensor:
+        return 0.15 + 0.80 * torch.sigmoid(self.raw_gamma)
+
+    def span_floor_value(self) -> torch.Tensor:
+        return 100.0 + 2400.0 * torch.sigmoid(self.raw_span_floor)
+
+    def dr_gate_tau_value(self) -> torch.Tensor:
+        return 150.0 + 2350.0 * torch.sigmoid(self.raw_dr_gate_tau)
+
+    def dr_gate_alpha_value(self) -> torch.Tensor:
+        return 0.4 + 2.1 * torch.sigmoid(self.raw_dr_gate_alpha)
+
+    def detail_gain_value(self) -> torch.Tensor:
+        return 0.65 * torch.sigmoid(self.raw_detail_gain)
+
+    def noise_floor_ratio_value(self) -> torch.Tensor:
+        return 0.01 + 0.14 * torch.sigmoid(self.raw_noise_floor_ratio)
+
+    def highlight_gain_value(self) -> torch.Tensor:
+        return 0.30 * torch.sigmoid(self.raw_highlight_gain)
+
+    def chroma_narrow_value(self) -> torch.Tensor:
+        return 0.25 + 0.75 * torch.sigmoid(self.raw_chroma_narrow)
+
+    def chroma_high_value(self) -> torch.Tensor:
+        return 0.45 + 0.70 * torch.sigmoid(self.raw_chroma_high)
+
+    def palette_anchors(self) -> torch.Tensor:
+        return torch.clamp(
+            self.base_palette + self.palette_delta_max * torch.tanh(self.palette_delta),
+            0.0,
+            1.0,
+        )
+
+    def _lookup_palette(self, t_01: torch.Tensor, anchors: torch.Tensor) -> torch.Tensor:
+        n_anc = anchors.shape[0]
+        scaled = torch.clamp(t_01, 0.0, 1.0) * float(n_anc - 1)
+        knots = torch.arange(n_anc, device=t_01.device, dtype=scaled.dtype)
+        weights = F.relu(1.0 - (scaled.unsqueeze(-1) - knots).abs())
+        return torch.matmul(weights, anchors.to(dtype=scaled.dtype))
+
+    @torch.no_grad()
+    def eval_palette_curve(self, n_points: int = 200, device: Optional[torch.device] = None):
+        dev = device if device is not None else self.base_palette.device
+        t = torch.linspace(0.0, 1.0, n_points, device=dev).view(1, 1, n_points)
+        act = self._lookup_palette(t, self.palette_anchors().to(dev))[0, 0].t().cpu().numpy()
+        base = self._lookup_palette(t, self.base_palette.to(dev))[0, 0].t().cpu().numpy()
+        return t.view(-1).cpu().numpy(), act, base
+
+    def regularization_loss(self) -> torch.Tensor:
+        reg = self.palette_delta.pow(2).mean()
+        anc = self.palette_anchors()
+        luma = 0.299 * anc[:, 0] + 0.587 * anc[:, 1] + 0.114 * anc[:, 2]
+        mono_pen = F.relu(0.05 - (luma[1:] - luma[:-1])).pow(2).sum()
+        return self.palette_reg_weight * (reg + 5.0 * mono_pen)
+
+    def _plateau_gamma_cdf_batched(
+        self, x: torch.Tensor, q005: torch.Tensor, q995: torch.Tensor, mix_weight: torch.Tensor
+    ) -> torch.Tensor:
+        bsz, _, h, w = x.shape
+        sf = self.span_floor_value()
+        raw_span = torch.clamp(q995 - q005, min=1.0)
+        eff_span = torch.sqrt(raw_span.pow(2) + (0.40 * sf).pow(2))
+        x_mid = 0.5 * (q005 + q995)
+        x_lin = torch.clamp(0.5 + (x - x_mid) / eff_span, 0.0, 1.0)
+
+        g = self.gamma_value()
+        nb = self.gamma_bins
+        flat_lin = x_lin.flatten(1)  # [B, H*W]
+        bin_idx = torch.clamp((flat_lin.detach() * float(nb)).long(), 0, nb - 1)
+        hist = torch.zeros((bsz, nb), device=x.device, dtype=torch.float32)
+        hist.scatter_add_(1, bin_idx, torch.ones_like(bin_idx, dtype=torch.float32))
+
+        pmf = hist / torch.clamp(hist.sum(dim=1, keepdim=True), min=1.0)
+        if self.pmf_plateau_max > 0.0:
+            pmf = torch.clamp(pmf, max=self.pmf_plateau_max)
+        p_g = torch.pow(pmf + 1e-5, g)
+        p_g = p_g / torch.clamp(p_g.sum(dim=1, keepdim=True), min=1e-8)
+        cdf = torch.cat([p_g.new_zeros((bsz, 1)), torch.cumsum(p_g, dim=1)], dim=1)
+        cdf = torch.clamp(cdf / torch.clamp(cdf[:, -1:], min=1e-8), 0.0, 1.0)  # [B, nb+1]
+
+        scaled = flat_lin * float(nb)
+        idx0 = torch.clamp(scaled.long(), 0, nb - 1)
+        frac = scaled - idx0.to(scaled.dtype)
+        c0 = torch.gather(cdf, 1, idx0)
+        c1 = torch.gather(cdf, 1, idx0 + 1)
+        cdf_mapped = (c0 + frac * (c1 - c0)).view(bsz, 1, h, w)
+        # Identity-preserving DR-gated blend: calm span_floor linear on narrow DR, full gamma-CDF on high DR
+        return (1.0 - mix_weight) * x_lin + mix_weight * cdf_mapped
+
+    def forward(self, x_raw: torch.Tensor) -> torch.Tensor:
+        """Transform raw 14/16-bit tensor [B, 1, H, W] -> pseudo-RGB [B, 3, H, W] in [0, 1]."""
+        if x_raw.ndim == 3:
+            x_raw = x_raw.unsqueeze(1)
+        if x_raw.shape[1] != 1:
+            raise ValueError(f"LearnableYChromaHDRv61 expects 1 input channel, got {x_raw.shape}")
+
+        x = x_raw.float()
+        x_max = x.amax(dim=(-2, -1), keepdim=True)
+        s = self.quantile_stride
+        x_sub = x[:, :, ::s, ::s] if (s > 1 and x.shape[-2] >= s * 4 and x.shape[-1] >= s * 4) else x
+        flat_sub = x_sub.flatten(2)
+        qs = torch.tensor([0.005, self.q_low, self.q_high, 0.995], device=x.device, dtype=x.dtype)
+        qv = torch.quantile(flat_sub, qs, dim=-1)
+        q005 = qv[0].unsqueeze(-1).unsqueeze(-1)
+        q_lo = qv[1].unsqueeze(-1).unsqueeze(-1)
+        q_hi = qv[2].unsqueeze(-1).unsqueeze(-1)
+        q995 = qv[3].unsqueeze(-1).unsqueeze(-1)
+        body_span = torch.clamp(q_hi - q_lo, min=1.0)
+
+        tau = self.dr_gate_tau_value()
+        alpha = self.dr_gate_alpha_value()
+        g_dr = torch.sigmoid(alpha * (body_span - tau) / 250.0)
+        mod_scale = self.dr_gate_min_scale + (1.0 - self.dr_gate_min_scale) * g_dr
+
+        # 1) Vectorized Plateau-clipped gamma-CDF base (DR-gated residual blend preserves calm narrow DR)
+        base_cdf = self._plateau_gamma_cdf_batched(x, q005, q995, mod_scale)
+
+        # 2) Multi-scale 16-bit DDE (3x3 + 5x5) with noise floor + DR-Gate
+        blur_fine = F.avg_pool2d(x, kernel_size=3, stride=1, padding=1)
+        blur_mid = F.avg_pool2d(F.avg_pool2d(x, kernel_size=5, stride=1, padding=2), kernel_size=5, stride=1, padding=2)
+        local_sq = F.avg_pool2d(F.avg_pool2d(x * x, kernel_size=5, stride=1, padding=2), kernel_size=5, stride=1, padding=2)
+        local_std = torch.sqrt(torch.clamp(local_sq - blur_mid * blur_mid, min=0.0) + 1e-6)
+        sf = self.span_floor_value()
+        eff_body = torch.sqrt(body_span.pow(2) + sf.pow(2))
+        floor = torch.clamp(eff_body * self.noise_floor_ratio_value(), min=6.0)
+        d_fine = torch.tanh(1.8 * (x - blur_fine) / (local_std + floor))
+        d_mid = torch.tanh(1.4 * (blur_fine - blur_mid) / (local_std + floor))
+        dde_w = F.softmax(self.dde_mix, dim=0)
+        detail = dde_w[0] * d_fine + dde_w[1] * d_mid
+        y_dde = (self.detail_gain_value() * mod_scale) * detail
+
+        # 3) Highlight tail (log P99+) injected cleanly into BOTH Luminance Y and Chrominance source
+        hi_excess = F.relu(x - q_hi)
+        hi_span = torch.clamp(x_max - q_hi, min=1.0)
+        x_hi_tail = torch.log1p(hi_excess) / torch.log1p(hi_span)
+        hi_g = self.highlight_gain_value()
+
+        y_final = torch.clamp((1.0 - hi_g) * (base_cdf + y_dde) + hi_g * x_hi_tail, 0.0, 1.0)
+
+        # 4) Smooth 3-Channel Chrominance fed by base_cdf + highlight_tail (hotspots keep chromatic cue)
+        t_src = torch.clamp((1.0 - hi_g) * base_cdf + hi_g * x_hi_tail, 0.0, 1.0)
+        t_smooth = F.avg_pool2d(t_src, kernel_size=3, stride=1, padding=1)[:, 0]  # [B, H, W]
+        pal_rgb = self._lookup_palette(t_smooth, self.palette_anchors())  # [B, H, W, 3]
+        y_p = 0.299 * pal_rgb[..., 0] + 0.587 * pal_rgb[..., 1] + 0.114 * pal_rgb[..., 2]
+        chroma_scale = (
+            self.chroma_narrow_value()
+            + (self.chroma_high_value() - self.chroma_narrow_value()) * g_dr
+        ).squeeze(1)  # [B, 1, 1]
+        cr = (pal_rgb[..., 0] - y_p) * 0.713 * chroma_scale
+        cb = (pal_rgb[..., 2] - y_p) * 0.564 * chroma_scale
+
+        ys = y_final[:, 0]
+        r = torch.clamp(ys + 1.403 * cr, 0.0, 1.0)
+        g = torch.clamp(ys - 0.714 * cr - 0.344 * cb, 0.0, 1.0)
+        b = torch.clamp(ys + 1.773 * cb, 0.0, 1.0)
+        return torch.stack([r, g, b], dim=1)
+
+    @torch.no_grad()
+    def encode_luma(self, x_raw: torch.Tensor) -> torch.Tensor:
+        """Return 1-channel [B, 1, H, W] luminance Y after DR-gated gamma-CDF, DDE, and highlight tail."""
+        inter = self.forward_with_intermediates(x_raw)
+        return inter["x_norm_dde"]  # type: ignore[return-value]
+
+    @torch.no_grad()
+    def forward_with_intermediates(self, x_raw: torch.Tensor) -> Dict[str, object]:
+        """Capture v6.1 intermediate stages in a Live-Studio-compatible schema without altering state_dict."""
+        if x_raw.ndim == 3:
+            x_raw = x_raw.unsqueeze(1)
+        x = x_raw.float()
+        x_min = x.amin(dim=(-2, -1), keepdim=True)
+        x_max = x.amax(dim=(-2, -1), keepdim=True)
+        s = self.quantile_stride
+        x_sub = x[:, :, ::s, ::s] if (s > 1 and x.shape[-2] >= s * 4 and x.shape[-1] >= s * 4) else x
+        qs = torch.tensor([0.005, self.q_low, 0.5, self.q_high, 0.995], device=x.device, dtype=x.dtype)
+        qv = torch.quantile(x_sub.flatten(2), qs, dim=-1)
+        q005, q_lo, q_mid, q_hi, q995 = [qv[i].unsqueeze(-1).unsqueeze(-1) for i in range(5)]
+        body_span = torch.clamp(q_hi - q_lo, min=1.0)
+        full_span = torch.clamp(x_max - x_min, min=1e-6)
+
+        g_dr = torch.sigmoid(self.dr_gate_alpha_value() * (body_span - self.dr_gate_tau_value()) / 250.0)
+        mod_scale = self.dr_gate_min_scale + (1.0 - self.dr_gate_min_scale) * g_dr
+        base_cdf = self._plateau_gamma_cdf_batched(x, q005, q995, mod_scale)
+        z_rgb = self.forward(x)
+        y_luma = (0.299 * z_rgb[:, 0:1] + 0.587 * z_rgb[:, 1:2] + 0.114 * z_rgb[:, 2:3]).clamp(0.0, 1.0)
+        hi_excess = F.relu(x - q_hi)
+        x_hi_tail = torch.log1p(hi_excess) / torch.log1p(torch.clamp(x_max - q_hi, min=1.0))
+        x_log = torch.log1p(torch.clamp(x - x_min, min=0.0)) / torch.log1p(full_span)
+
+        b_knots = torch.linspace(0.10, 0.90, steps=8, device=x.device, dtype=x.dtype).view(1, 8, 1, 1)
+        pseudo_bands = torch.exp(-0.5 * ((base_cdf - b_knots) / 0.10).pow(2))
+        return {
+            "raw": x,
+            "x_norm_pre_dde": base_cdf,
+            "x_norm_dde": y_luma,
+            "bands": pseudo_bands,
+            "x_hi_tail": x_hi_tail,
+            "x_log": x_log,
+            "attn_mod": None,
+            "gain_mod": None,
+            "offset_mod": None,
+            "base_rgb": z_rgb,
+            "raw_rgb": z_rgb,
+            "z_rgb": z_rgb,
+            "stats": {
+                "x_min": float(x_min[0].item()),
+                "x_max": float(x_max[0].item()),
+                "q_lo": float(q_lo[0].item()),
+                "q_mid": float(q_mid[0].item()),
+                "q_hi": float(q_hi[0].item()),
+                "gamma": float(self.gamma_value().item()),
+                "detail_gain": float(self.detail_gain_value().item()),
+                "noise_floor_ratio": float(self.noise_floor_ratio_value().item()),
+                "residual_weight": float(mod_scale[0].item()),
+                "b_eff": [round(float(v), 4) for v in b_knots.view(-1).tolist()],
+                "k_eff": [10.0] * 8,
+                "mean_abs_attn": 0.0,
+                "mean_abs_gain": 0.0,
+                "mean_abs_offset": 0.0,
+            },
+        }
+
+    @torch.no_grad()
+    def describe_parameters(self) -> Dict[str, List[float]]:
+        w = F.softmax(self.dde_mix, dim=0)
+        return {
+            "hdr_arch": [6.1],
+            "gamma": [round(float(self.gamma_value().item()), 4)],
+            "span_floor_dn": [round(float(self.span_floor_value().item()), 1)],
+            "dr_gate_tau_dn": [round(float(self.dr_gate_tau_value().item()), 1)],
+            "dr_gate_alpha": [round(float(self.dr_gate_alpha_value().item()), 3)],
+            "detail_gain": [round(float(self.detail_gain_value().item()), 4)],
+            "noise_floor_ratio": [round(float(self.noise_floor_ratio_value().item()), 4)],
+            "dde_weights": [round(float(v), 4) for v in w.cpu().tolist()],
+            "highlight_gain": [round(float(self.highlight_gain_value().item()), 4)],
+            "chroma_narrow": [round(float(self.chroma_narrow_value().item()), 4)],
+            "chroma_high": [round(float(self.chroma_high_value().item()), 4)],
+            "palette_max_delta": [round(float((self.palette_delta_max * torch.tanh(self.palette_delta)).abs().max().item()), 4)],
+        }
+
+
 def build_hdr_layer(hdr_kwargs: Optional[dict] = None) -> nn.Module:
-    """Factory that builds LearnableHDRLayer (v4/v5) or LearnableYChromaHDR (v6.0)."""
+    """Factory that builds LearnableHDRLayer (v4/v5), LearnableYChromaHDR (v6.0), or LearnableYChromaHDRv61 (v6.1)."""
     kw = dict(hdr_kwargs or {})
     arch = str(kw.pop("hdr_arch", "bandpass_v5")).strip().lower()
+    if arch in {"y_chroma_v61", "ychroma_v61", "v61", "v6.1"}:
+        return LearnableYChromaHDRv61(**kw)
     if arch in {"y_chroma_v6", "ychroma_v6", "v6"}:
         return LearnableYChromaHDR(**kw)
     return LearnableHDRLayer(**kw)

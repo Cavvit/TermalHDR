@@ -7,6 +7,7 @@ import csv
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import time
@@ -29,6 +30,66 @@ from termalhdr.data import FLIRThermalDataset, discover_flir_splits
 from termalhdr.data.flir_adas import detection_collate_fn
 from termalhdr.eval import evaluate_detector, save_confusion_matrix_plot, verify_hdr_gradient_flow
 from termalhdr.models import build_detector_experiment
+
+
+def extract_video_sequence_id(file_name: str) -> str:
+    """Extract FLIR video sequence prefix (e.g. 'video-57kWWRyeWEHs38LUZ') from file_name.
+
+    Falls back to file stem for synthetic or non-video filenames so every frame is its own group.
+    """
+    stem = Path(file_name).stem
+    m = re.match(r"^(video-[A-Za-z0-9_]+)-frame-", stem)
+    if m:
+        return m.group(1)
+    return stem
+
+
+def split_ids_by_sequence(
+    id_to_file_name: Dict[int, str],
+    common_ids: Sequence[int],
+    *,
+    val_ratio: float = 0.15,
+    seed: int = 42,
+) -> Tuple[List[int], List[int], List[str], List[str]]:
+    """Deterministically partition image_ids into sequence-disjoint train/val sets (0% leakage)."""
+    seq_to_ids: Dict[str, List[int]] = {}
+    for iid in common_ids:
+        seq = extract_video_sequence_id(id_to_file_name.get(iid, str(iid)))
+        seq_to_ids.setdefault(seq, []).append(iid)
+
+    all_seqs = sorted(seq_to_ids.keys())
+    if len(all_seqs) <= 1:
+        # Degenerate single-sequence fallback
+        perm = torch.randperm(len(common_ids), generator=torch.Generator().manual_seed(seed)).tolist()
+        n_val = max(1, int(val_ratio * len(perm)))
+        val_ids = sorted(common_ids[i] for i in perm[:n_val])
+        train_ids = sorted(common_ids[i] for i in perm[n_val:])
+        return train_ids, val_ids, all_seqs, all_seqs
+
+    rng = random.Random(seed)
+    shuffled_seqs = list(all_seqs)
+    rng.shuffle(shuffled_seqs)
+
+    target_val_frames = max(1, int(round(val_ratio * len(common_ids))))
+    val_seqs: List[str] = []
+    train_seqs: List[str] = []
+    val_count = 0
+    for idx, seq in enumerate(shuffled_seqs):
+        remaining_seqs = len(shuffled_seqs) - idx
+        # Always keep at least 1 sequence in train and 1 in val
+        if len(val_seqs) == 0 or (val_count < target_val_frames and remaining_seqs > 1):
+            val_seqs.append(seq)
+            val_count += len(seq_to_ids[seq])
+        else:
+            train_seqs.append(seq)
+
+    train_seq_set = set(train_seqs)
+    val_seq_set = set(val_seqs)
+    assert len(train_seq_set & val_seq_set) == 0, "Sequence leakage detected in sequence-disjoint split!"
+
+    train_ids = sorted(iid for s in train_seqs for iid in seq_to_ids[s])
+    val_ids = sorted(iid for s in val_seqs for iid in seq_to_ids[s])
+    return train_ids, val_ids, sorted(train_seqs), sorted(val_seqs)
 
 
 def set_seed(seed: int) -> None:
@@ -62,7 +123,11 @@ def _train_one_epoch(
             loss_dict = model(dev_images, dev_targets)
             raw_loss = sum(loss_dict.values())
             if hasattr(model, "hdr_layer") and hasattr(model.hdr_layer, "regularization_loss"):
-                raw_loss = raw_loss + 0.01 * model.hdr_layer.regularization_loss()
+                reg_loss = model.hdr_layer.regularization_loss()
+                if getattr(model.hdr_layer, "reg_loss_is_prescaled", False):
+                    raw_loss = raw_loss + reg_loss
+                else:
+                    raw_loss = raw_loss + 0.01 * reg_loss
 
         # Exact divisor for final partial accumulation chunk
         rem = total_steps % grad_accum
@@ -255,6 +320,7 @@ def run_comparison(
     snapshot_every_epoch: bool = True,
     stop_after_epoch: Optional[int] = None,
     extend_lr_scale: float = 0.1,
+    split_mode: str = "sequence",
 ) -> Dict[str, dict]:
     splits = discover_flir_splits(dataset_root)
     if "train" not in splits:
@@ -338,6 +404,7 @@ def run_comparison(
             shared_val_ids = shared_val_ids[:max_val]
     else:
         full_id_sets = []
+        id_to_file_name: Dict[int, str] = {}
         for dm in align_modes:
             try:
                 probe = FLIRThermalDataset(
@@ -354,12 +421,42 @@ def run_comparison(
                 raise
             class_names = list(probe.class_names)
             full_id_sets.append({int(s["image_id"]) for s in probe.samples})
+            for s in probe.samples:
+                id_to_file_name.setdefault(int(s["image_id"]), str(s.get("file_name", "")))
             used_align_modes.append(dm)
         common_ids = sorted(set.intersection(*full_id_sets))
-        perm = torch.randperm(len(common_ids), generator=torch.Generator().manual_seed(seed)).tolist()
-        n_val = max(1, int(0.15 * len(perm)))
-        shared_val_ids = [common_ids[i] for i in perm[:n_val]]
-        shared_train_ids = [common_ids[i] for i in perm[n_val:]]
+        if split_mode == "sequence":
+            shared_train_ids, shared_val_ids, tr_seqs, va_seqs = split_ids_by_sequence(
+                id_to_file_name, common_ids, val_ratio=0.15, seed=seed
+            )
+            overlap_cnt = len(set(tr_seqs) & set(va_seqs))
+            print(
+                f"[INFO] Sequence-disjoint split (seed={seed}): "
+                f"train_seqs={len(tr_seqs)} ({len(shared_train_ids)} frames) | "
+                f"val_seqs={len(va_seqs)} ({len(shared_val_ids)} frames) | overlap={overlap_cnt}"
+            )
+            (output_dir / "split_manifest.json").write_text(
+                json.dumps(
+                    {
+                        "split_mode": "sequence",
+                        "seed": seed,
+                        "train_sequences": tr_seqs,
+                        "val_sequences": va_seqs,
+                        "overlap_sequences": overlap_cnt,
+                        "n_train": len(shared_train_ids),
+                        "n_val": len(shared_val_ids),
+                        "train_ids": shared_train_ids,
+                        "val_ids": shared_val_ids,
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+        else:
+            perm = torch.randperm(len(common_ids), generator=torch.Generator().manual_seed(seed)).tolist()
+            n_val = max(1, int(0.15 * len(perm)))
+            shared_val_ids = [common_ids[i] for i in perm[:n_val]]
+            shared_train_ids = [common_ids[i] for i in perm[n_val:]]
         if max_train is not None:
             shared_train_ids = shared_train_ids[:max_train]
         if max_val is not None:
@@ -519,6 +616,7 @@ def run_comparison(
         ckpt_path = output_dir / f"{variant}_last.pt"
         best_ckpt_path = output_dir / f"{variant}_best.pt"
         best_lrp_ckpt_path = output_dir / f"{variant}_best_lrp.pt"
+        best_molrp_ckpt_path = output_dir / f"{variant}_best_molrp.pt"
         resume_path = output_dir / f"{variant}_resume.pt"
         epoch_history: List[dict] = []
         loss_history: List[float] = []
@@ -527,6 +625,8 @@ def run_comparison(
         best_epoch: int = 0
         best_ulrp50: float = -1.0
         best_lrp_epoch: int = 0
+        best_molrp: float = -1.0
+        best_molrp_epoch: int = 0
         epoch_csv_path = output_dir / f"epoch_metrics_{variant}.csv"
         epoch_json_path = output_dir / f"epoch_history_{variant}.json"
         reused_from_baseline = False
@@ -623,6 +723,8 @@ def run_comparison(
                 best_epoch = int(state.get("best_epoch", 0))
                 best_ulrp50 = float(state.get("best_ulrp50", -1.0))
                 best_lrp_epoch = int(state.get("best_lrp_epoch", 0))
+                best_molrp = float(state.get("best_molrp", -1.0))
+                best_molrp_epoch = int(state.get("best_molrp_epoch", 0))
                 loss_history = list(state.get("loss_history", []))
                 if epoch_json_path.exists():
                     loaded_hist = json.loads(epoch_json_path.read_text(encoding="utf-8"))
@@ -708,11 +810,19 @@ def run_comparison(
                         best_lrp_epoch = ep
                         torch.save(model.state_dict(), best_lrp_ckpt_path)
 
+                    cur_molrp = float(ep_metrics.get("moLRP_Score", -1.0))
+                    is_best_molrp = cur_molrp >= best_molrp
+                    if is_best_molrp:
+                        best_molrp = cur_molrp
+                        best_molrp_epoch = ep
+                        torch.save(model.state_dict(), best_molrp_ckpt_path)
+
                     best_tag = " *BEST*" if is_best else ""
                     lrp_best_tag = " *BEST-LRP*" if is_best_lrp else ""
+                    molrp_best_tag = " *BEST-moLRP*" if is_best_molrp else ""
                     lit_str = (
                         f"{ANSI_CYAN}"
-                        f"moLRP={ep_record['moLRP_Score']:.2f} "
+                        f"moLRP={ep_record['moLRP_Score']:.2f}{molrp_best_tag} "
                         f"uLRP@50={ep_record['uLRP_Score@0.50']:.2f} "
                         f"VRU={ep_record['vru_uLRP_Score@0.50']:.2f} "
                         f"FP={ep_record['FP@0.50']}"
@@ -745,6 +855,8 @@ def run_comparison(
                         "best_epoch": best_epoch,
                         "best_ulrp50": best_ulrp50,
                         "best_lrp_epoch": best_lrp_epoch,
+                        "best_molrp": best_molrp,
+                        "best_molrp_epoch": best_molrp_epoch,
                         "loss_history": loss_history,
                     },
                     resume_tmp,
@@ -806,7 +918,7 @@ def run_comparison(
                 best_epoch = epochs
 
             if variant != "hdr_irnet" and baseline_ckpt_dir is not None:
-                for src_file in (best_ckpt_path, ckpt_path, epoch_csv_path, epoch_json_path):
+                for src_file in (best_ckpt_path, best_lrp_ckpt_path, best_molrp_ckpt_path, ckpt_path, epoch_csv_path, epoch_json_path):
                     if src_file.exists():
                         shutil.copy2(src_file, baseline_ckpt_dir / src_file.name)
                 print(f"  [CACHE] {variant} kalıcı baseline klasörüne kaydedildi -> {baseline_ckpt_dir}")
@@ -856,6 +968,9 @@ def run_comparison(
             "reused_from_baseline": reused_from_baseline,
             "evaluated_checkpoint": evaluated_tag,
             "best_epoch": best_epoch,
+            "best_lrp_epoch": best_lrp_epoch,
+            "best_molrp_epoch": best_molrp_epoch,
+            "split_mode": "official_val" if has_val_split else split_mode,
             "train_samples": len(train_ds),
             "val_samples": len(val_ds),
             "classes": class_names,
@@ -1008,6 +1123,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help="Warm-start full HDR-IRNet (hdr_layer + detector) from a prior checkpoint with strict=False (e.g. v5.1 -> v5.2)",
     )
+    parser.add_argument(
+        "--split-mode",
+        type=str,
+        default=None,
+        choices=["sequence", "frame"],
+        help="Validation split mode when official val split is absent ('sequence' prevents video leakage; 'frame' is legacy)",
+    )
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -1073,6 +1195,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         snapshot_every_epoch=not args.no_snapshot_every_epoch,
         stop_after_epoch=args.stop_after_epoch,
         extend_lr_scale=args.extend_lr_scale,
+        split_mode=args.split_mode or str(data_cfg.get("split_mode", "sequence")),
     )
     return 0
 

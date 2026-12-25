@@ -1,4 +1,9 @@
-from .hdr_layer import LearnableHDRLayer, LearnableYChromaHDR, build_hdr_layer
+from .hdr_layer import (
+    LearnableHDRLayer,
+    LearnableYChromaHDR,
+    LearnableYChromaHDRv61,
+    build_hdr_layer,
+)
 from .detector import (
     Baseline8BitDetector,
     HDRIRNetDetector,
@@ -9,6 +14,7 @@ from .detector import (
 __all__ = [
     "LearnableHDRLayer",
     "LearnableYChromaHDR",
+    "LearnableYChromaHDRv61",
     "build_hdr_layer",
     "Baseline8BitDetector",
     "HDRIRNetDetector",

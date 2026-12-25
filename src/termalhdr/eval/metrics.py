@@ -237,6 +237,7 @@ def compute_lrp_metrics(
         "uLRP_Score@0.50": round(100.0 * (1.0 - ulrp), 3),
         "vru_uLRP_Score@0.50": round(100.0 * (1.0 - vru_ulrp), 3),
         "FP@0.50": int(micro_fp),
+        "lrp_fixed_conf": round(float(fixed_conf), 4),
     }
 
 
@@ -407,6 +408,7 @@ def evaluate_detector(
     score_threshold: float = 0.05,
     class_names: Optional[Sequence[str]] = None,
     conf_threshold: float = 0.25,
+    lrp_conf_threshold: float = 0.50,
     iou_threshold: float = 0.50,
     exclude_classes: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
@@ -461,7 +463,7 @@ def evaluate_detector(
         gts,
         class_names=lrp_names,
         iou_threshold=iou_threshold,
-        fixed_conf=conf_threshold,
+        fixed_conf=lrp_conf_threshold,
     )
     metrics.update(lrp_metrics)
     metrics["fps"] = float(total_frames / elapsed)

@@ -1,143 +1,157 @@
 # TermalHDR (HDR-IRNet)
 
-14/16-bit ham LWIR termal görüntülerden (FLIR ADAS v2) kamera ISP'si (`8bit_jpg`) veya sabit doğrusal 8-bit sıkıştırma (`8bit_minmax`) yerine, uçtan-uca türevlenebilir bir HDR ön-katmanıyla doğrudan nesne tespiti (Faster R-CNN ResNet-50 FPN v2) yapan deneysel araştırma deposu.
+14/16-bit ham LWIR termal görüntülerden (**Teledyne FLIR ADAS v2**), kapalı-kutu kamera ISP'sine (`8bit_jpg`) veya sabit doğrusal sıkıştırmaya (`8bit_minmax`) ihtiyaç duymadan, uçtan-uca öğrenilebilir hafif HDR ön-katmanlarıyla (**`v6.1 Y-ChromaFast` — `29` parametre** ve **`v5.2.2.1 SpatialHDRUNet` — `27.7K` parametre**) doğrudan nesne tespiti (`Faster R-CNN ResNet-50 FPN v2`) yapan açık kaynaklı araştırma deposu.
 
-Bu depo, projenin **tam kaynak kodunu**, tüm **YAML konfigürasyonlarını**, **Colab eğitim defterlerini**, **13-model literatür değerlendirme sonuçlarını** ve **eleştirel metodolojik denetim (adil Ep 50 kıyası + video sekans sızıntısı denetimi)** çıktılarını şeffaf biçimde tek yerde sunar.
-
-> **Şeffaflık Notu (Okumadan Önce Bilinmesi Gereken 2 Kritik Kısıt):**
-> 1. **Veri Bölünmesi / Sekans Sızıntısı:** Yerel FLIR ADAS v2 kopyasında `images_thermal_val` bulunmadığından `images_thermal_train` (`133` video sekansı, `9,767` eşlenik kare) `torch.randperm(seed=42)` ile rastgele `%85 / %15` (`8,302 / 1,465`) bölünmüştür. Doğrulama setindeki `117/117` sekans eğitim setiyle çakışmaktadır (`results/fair_ep50_and_split_audit.md`).
-> 2. **Checkpoint / Ep 50 Asimetrisi:** İlk 13-model tablosunda `8bit_jpg` yalnızca `best.pt` (`mAP@0.5`), `v6_0_lrp` ise Ep 50 (`best_lrp.pt`) ve `v5_2_2_cd` `+8ep cooldown` ile değerlendirilmiştir. Aşağıdaki **Bölüm 3.2** ve [`results/fair_ep50_and_split_audit.md`](results/fair_ep50_and_split_audit.md) içinde `8bit_jpg_ep50` (`baselines_50ep/8bit_jpg_last.pt`) ile **birebir adil Ep 50 vs Ep 50** kıyası ayrıca sunulmuştur.
+Bu depo; **tam kaynak kodunu**, **tüm YAML konfigürasyonlarını**, **Colab A100/L4 eğitim defterlerini**, **Faz 1 metodolojik denetimini (`fair_ep50_and_split_audit.md`)**, **kapatılan 5 teknik hatanın regresyon testlerini** ve **Faz 2 resmi sızıntısız FLIR ADAS v2 (`%0` video sızıntısı) 50-epoch eğitim sonuçlarını** eksiksiz ve şeffaf biçimde sunar.
 
 ---
 
-## 1. Depo Haritası
+## Araştırma Süreci ve Metodolojik Şeffaflık Özeti
+
+Projede bilimsel dürüstlük gereği iki fazlı geliştirme geçmişinin tamamı depoda korunmuştur:
+
+1. **Faz 1 (İlk 13-Model Keşif Fazı & Hakem Denetimi — [`results/fair_ep50_and_split_audit.md`](results/fair_ep50_and_split_audit.md)):**
+   - Yerel arşivde yalnızca `images_thermal_train` bulunduğundan ilk deneyler `seed=42` rastgele kare bölünmesiyle (`8,302 / 1,465`) yürütülmüştü.
+   - Bağımsız kod ve metodoloji denetimi sonucunda: **(a)** rastgele kare bölünmesinde `117/117` video sekansı sızıntısı olduğu (`~77.7% mAP@0.5` skorlarının bu yüzden şiştiği), **(b)** `best.pt` vs `Ep 50` seçim asimetrisinin `μLRP@0.50`'yi tek başına `+2.16` puan kaydırdığı ve **(c)** kodda 5 somut teknik hata (`metrics.py` `0.25/0.50` LRP eşik karışması, `v6.0` ölü `31×31` blok + yıkıcı `y_sharp` son-germesi + dar parametre sınırları, çift çarpılmış palet regularization `0.02×0.01`) bulunduğu doğrulandı.
+2. **Faz 2 (Güncel Ana Sonuçlar — Resmi Sızıntısız Teledyne FLIR ADAS v2 + `v6.1` Düzeltmeleri — [`results/official_val_50ep/official_clean_val_results.md`](results/official_val_50ep/official_clean_val_results.md)):**
+   - Kod hatalarının tamamı düzeltilip birim testleriyle (`tests/test_hdr_pipeline.py`) kilitlendi.
+   - Teledyne FLIR resmi `images_thermal_val` (`1,125` ortak kare, `17` ayrık video) ve `video_thermal_test` (`3,749` kare, `8` ayrık video) setleri CRC32 doğrulamasıyla indirildi (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`).
+   - Tüm modeller sızıntısız resmi bölünmede **birebir aynı 50-epoch protokolü ve simetrik checkpoint seçim kurallarıyla** sıfırdan eğitildi.
+
+---
+
+## 1. Faz 2: Resmi Sızıntısız FLIR ADAS v2 (`%0` Video Sızıntısı) Sonuçları
+
+- **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) kare, **`133` video**
+- **Doğrulama Kümesi (`images_thermal_val`):** `1,125` ortak kare (`16,524` GT kutu, 8 sınıf), **`17` video** (`train ∩ val = 0`)
+- **Bağımsız Final Test (`video_thermal_test`):** `3,749` kare, **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — `v5_2_2_1` eğitimi tamamlanana kadar dokunulmamaktadır)
+- **Hedef Sınıflar (8):** `person`, `bike`, `car`, `motor`, `bus`, `truck`, `light`, `sign` *(Ana 6 sınıf: `light`, `sign` hariç; VRU: `person`, `bike`, `motor`)*
+
+### 1.1. Simetrik Checkpoint Seçim Kurallarına Göre 50-Epoch Karşılaştırma (`images_thermal_val`)
+
+Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_clean_val_results.md`](results/official_val_50ep/official_clean_val_results.md)
+
+| Simetrik Seçim Kuralı | Model | Ön-Katman Param | Ep | `mAP@0.5` (%) | `mAP@.5:.95` (%) | `Macro F1` (%) | `moLRP` (↑) | `uLRP@0.50` (↑) | `VRU uLRP` (↑) | `FP@0.50` (↓) |
+| :--- | :--- | ---: | :-: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
+| **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | **34.56** | 4,793 |
+| **Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | **35.82** | 4,799 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36** | **56.91** | **31.72** | **37.95** | 35.51 | **4,295** |
+| **Best `moLRP`** (`*_best_molrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 26 | **62.19** | **37.72** | 56.43 | **32.12** | 37.07 | 36.29 | 4,835 |
+| **Best `uLRP@0.50`** (`*_best_lrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 46 | 58.63 | 35.65 | 58.50 | 30.63 | 38.61 | 36.81 | 3,387 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 47 | 59.62 | 35.47 | 58.88 | 30.57 | 38.34 | 35.96 | **3,281** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 42 | **60.98** | **37.10** | **60.95** | **31.35** | **39.21** | **37.12** | 3,303 |
+| **Ep 50 (`*_last.pt`, Son Epoch)** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 50 | 59.09 | 35.45 | 58.25 | 30.43 | 38.56 | 36.71 | 3,395 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | **3,358** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
+
+> **4. Model Durumu (`v5_2_2_1` — `27,725` param, 8-bant S-eğrisi + `SpatialHDRUNet`, [`configs/v522_resnet50.yaml`](configs/v522_resnet50.yaml)):** Aktif olarak Colab L4 üzerinde 50 epoch eğitimdedir (`Ep 1: 33.87% → Ep 2: 49.80% mAP@0.5`; kısmi log: [`results/official_val_50ep/epoch_metrics_v5_2_2_1_partial.csv`](results/official_val_50ep/epoch_metrics_v5_2_2_1_partial.csv)). Tamamlandığında 4 modelin tamamı `video_thermal_test` (`3,749` kare, `8` video) üzerinde `--sequence-bootstrap` ile değerlendirilecektir.
+
+### 1.2. `v6.1 Y-ChromaFast` Resmi Val Diagnostik Çıktısı (`29` Öğrenilen Parametre)
+![v6.1 Official Diagnostics](results/official_val_50ep/v61_official_diagnostics.png)
+
+---
+
+## 2. Depo Haritası
 
 ```text
 TermalHDR/
+├── LICENSE                                         # MIT Lisansı (+ Teledyne FLIR veri seti bildirimi)
+├── requirements.txt
 ├── src/termalhdr/
 │   ├── data/
-│   │   ├── tiff_io.py                  # 14/16-bit LWIR TIFF okuyucu (8-bit kırpmayı reddeder)
-│   │   ├── flir_adas.py                # FLIR ADAS v2 PyTorch Dataset (16bit, 8bit_jpg, 8bit_minmax)
-│   │   └── synthetic_flir.py           # 14-bit sentetik HDR test üreteci
+│   │   ├── tiff_io.py                              # 14/16-bit LWIR TIFF okuyucu (8-bit kırpmayı reddeder)
+│   │   ├── flir_adas.py                            # FLIR ADAS v2 Dataset (train / val / video_thermal_test)
+│   │   └── synthetic_flir.py                       # 14-bit sentetik HDR test üreteci
 │   ├── models/
-│   │   ├── hdr_layer.py                # LearnableHDRLayer (v4/v5 + SpatialHDRUNet) & LearnableYChromaHDR (v6.0, 30 param)
-│   │   └── detector.py                 # Baseline8BitDetector & HDRIRNetDetector (Faster R-CNN ResNet-50 FPN v2)
+│   │   ├── hdr_layer.py                            # LearnableHDRLayer (v4/v5), LearnableYChromaHDR (v6.0) & LearnableYChromaHDRv61 (v6.1, 29p)
+│   │   └── detector.py                             # Baseline8BitDetector & HDRIRNetDetector (Faster R-CNN R50 FPN v2 / YOLO)
 │   └── eval/
-│       └── metrics.py                  # COCO mAP, LRP (moLRP/uLRP@0.50), Confusion Matrix, Gradient Check
+│       └── metrics.py                              # COCO mAP, LRP (moLRP & uLRP@0.50 ayrık eşik düzeltmeli), Confusion Matrix, Grad Check
 ├── scripts/
-│   ├── train_compare.py                # Ortak split, CosineLR, atomik --resume, LRP loglama, eğitim motoru
-│   ├── eval_high_dr.py                 # 7 dinamik aralık diliminde değerlendirme
-│   ├── eval_literature_final.py        # 13+ model COCO, LRP, TIDE, Caltech/KAIST MR⁻², Paired Bootstrap (B=1,000)
-│   ├── generate_visual_gallery.py      # Nitel görsel galeri üreteci
-│   ├── preview_dr_bypass_rgb.py        # Y-Chroma / Soft-Ironbow görsel ön-doğrulama
-│   └── hdr_inspector_app.py / .html    # TermalHDR Live Studio (interaktif 16-bit inceleyici)
-├── configs/                            # v4.0 → v6.0 tüm YAML deney konfigürasyonları
-├── notebooks/                          # Colab A100/L4 eğitim notebook'ları
-├── tests/test_hdr_pipeline.py          # 16-bit okuma, forward/backward, gradyan akışı testleri
+│   ├── train_compare.py                            # Resmi val + sequence-disjoint split, best_molrp.pt, atomik --resume, eğitim motoru
+│   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (--eval-split val|test, best_molrp)
+│   ├── eval_literature_final.py                    # COCO, LRP, TIDE, Caltech/KAIST MR⁻², Sequence-Clustered Paired Bootstrap
+│   ├── generate_visual_gallery.py                  # Nitel görsel galeri ve palet/S-eğrisi üreteci
+│   ├── preview_dr_bypass_rgb.py                    # Y-Chroma / Soft-Ironbow görsel ön-doğrulama
+│   └── hdr_inspector_app.py / .html                # TermalHDR Live Studio (interaktif 16-bit inceleyici)
+├── configs/
+│   ├── v61_ychroma_resnet50.yaml                   # Güncel Faz 2 lideri: v6.1 Y-ChromaFast (29 param, 50 ep)
+│   ├── v522_resnet50.yaml                          # Güncel Faz 2 çok-bantlı/uzamsal: v5.2.2.1 SpatialHDRUNet (27.7K param, COCO pretrained)
+│   └── v4*.yaml .. v60_ychroma_resnet50.yaml       # Faz 1 tarihsel deney konfigürasyonları
+├── notebooks/
+│   ├── TermalHDR_Colab_v61_CleanOfficial_A100.ipynb # Faz 2 resmi sızıntısız 4-model × 50-epoch Colab defteri
+│   └── TermalHDR_Colab_*.ipynb                     # Faz 1 arşiv defterleri
+├── tests/test_hdr_pipeline.py                      # 16-bit okuma, v6.1 gradyan/dar-DR, LRP@0.50 ve sequence-disjoint regresyon testleri
 ├── docs/
-│   └── 08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md
+│   ├── 08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md
+│   └── 10_TermalHDR_v61_Temiz_Split_AI_Danisma_Paketi.md # Tek dosyada tüm kod + config + resmi 50-ep sonuçlar (offline AI inceleme paketi)
 └── results/
-    ├── fair_ep50_and_split_audit.md    # Adil Ep 50 kıyası + video sekans sızıntısı raporu
-    ├── per_class_and_main6.md          # Ana 6 sınıf ve 8-sınıf bazlı F1 tabloları
-    ├── learned_hdr_parameters.json     # v5.1 → v6.0 öğrenilen fiziksel parametreler
-    ├── final_literature_eval/          # 13 model CSV, MD, tam JSON (1.6 MB), run.log ve fig1..fig5.png
-    ├── training_logs/                  # Epoch-bazlı eğitim CSV'leri (8bit_jpg, 8bit_minmax, v4..v6)
-    ├── split_audit/val_dr_stats.csv    # 1,465 doğrulama karesinin dosya adı ve 16-bit DR istatistikleri
-    └── figures/                        # Diagnostik ve görsel karşılaştırma grafikleri
+    ├── official_val_50ep/                          # FAZ 2: Resmi sızıntısız FLIR ADAS v2 sonuçları, 50-ep CSV'ler ve diagnostikler
+    │   ├── official_clean_val_results.md
+    │   ├── epoch_metrics_{8bit_jpg_1,8bit_minmax_1,v6_1,v5_2_2_1_partial}.csv
+    │   ├── v61_official_diagnostics.png
+    │   └── confusion_matrix_{8bit_jpg_1,8bit_minmax_1,v6_1}.png
+    ├── learned_hdr_parameters.json                 # v5.1 → v6.0 → v6.1 (resmi) öğrenilen tüm fiziksel parametreler
+    ├── fair_ep50_and_split_audit.md                # FAZ 1 DENETİMİ: Adil Ep 50 kıyası + 117/117 video sızıntısı kanıtı
+    ├── per_class_and_main6.md                      # Faz 1 sınıf bazlı tablolar
+    ├── final_literature_eval/                      # Faz 1 13-model CSV, MD, JSON ve fig1..fig5.png
+    ├── training_logs/                              # Faz 1 epoch CSV'leri
+    └── figures/                                    # Mimari ve nitel görsel karşılaştırmalar
 ```
 
 ---
 
-## 2. Mimari Gelişim Özeti (Baseline vs HDR-IRNet `v4 → v6.0`)
+## 3. Mimari Evrim ve Ön-Katman Gecikmesi (`GTX 1660 Ti 6 GB`, FP32, `512×640`)
 
-Tüm modeller ortak `Faster R-CNN ResNet-50 FPN v2` dedektörü (`trainable_backbone_layers=5`, `640×800`, `43.29M` parametre) üzerinde aynı `train=8,302 / val=1,465` bölünmesiyle eğitilmiştir.
-
-| Model | Ön-Katman Mimarisi | Ön-Katman Param | Eğitim | Değerlendirilen Ağırlık |
-| :--- | :--- | ---: | :--- | :--- |
-| `8bit_jpg` / `8bit_jpg_ep50` | FLIR kamera kapalı-kutu ISP 8-bit JPG (ön-katman yok) | `0` | 50 ep | `best.pt` / `last.pt` (Ep 50) |
-| `8bit_minmax` | 14/16-bit kare-bazlı doğrusal min-max → 8-bit | `0` | 50 ep | `best.pt` |
-| `v4_0` | `LearnableHDRLayer`: `γ-CDF` + çok ölçekli FP32 DDE + 8 spektral kanal + highlight/log + `10→3` | `~490` | 50 ep | `best.pt` |
-| `v4_1`, `v4_2`, `v5_0` | Bandpass Gauss + RGB korelasyon cezası (`v4_1/v4_2`) ve tam ölçek `SpatialHDRUNet` (`v5_0`, `788K`) | `490`–`788K` | 10/50 ep *(ara faz)* | `best.pt` |
-| `v5_1` | `v4_2` + 1/2 ölçek depthwise-separable `SpatialHDRUNet` (`ch=16`, FP16) | `27,722` | 50 ep | `best.pt` (Ep 34) |
-| `v5_2_s1` / `v5_2` | `v5_1` + `Plateau Floor` + `Gain-Only DR-Gate` (`+3` skaler param): S1 donuk `+6 ep`, S2 ince ayar `+6 ep` | `27,725` | `v5_1` üzerine `+12 ep` | `best.pt` |
-| `v5_2_2` / `v5_2_2_cd` | `v5_2` mimarisi sıfırdan `50→65 ep` (`v5_2_2`) ve son ağırlık üzerine `+8 ep` cooldown (`v5_2_2_cd`) | `27,725` | 50→65 ep / `+8 ep` | `best.pt` (Ep 28 / +Ep 7) |
-| `v6_0` / `v6_0_lrp` | `LearnableYChromaHDR`: Plateau `γ-CDF` + çok ölçekli DDE + `DR-Gate` + `highlight_tail` (`Y`) + öğrenilebilir 6-ankrajlı Soft-Ironbow `(Cr, Cb)` (`SpatialHDRUNet` ve 8-bant yok) | **`30`** | 50 ep | `best.pt` (Ep 32) / `best_lrp.pt` (Ep 50) |
+| Model | Ön-Katman Mimarisi | Ön-Katman Param | Ön-Katman Fwd (`B=1`) | Ön-Katman Fwd+Bwd | Uçtan-Uca (`16-bit → Tespit`) |
+| :--- | :--- | ---: | :---: | :---: | :---: |
+| `8bit_jpg_1` | FLIR kapalı-kutu kamera ISP 8-bit JPG (ön-katman yok) | `0` | `—` | `—` | `133.57 ms` (`7.49 FPS`) |
+| `8bit_minmax_1` | Kare-bazlı doğrusal 16→8 bit min-max | `0` | `<0.5 ms` | `—` | `~134 ms` (`~7.46 FPS`) |
+| `v5.1` / `v5.2.2.1` | `LearnableHDRLayer`: Plateau `γ-CDF` + DDE + `DR-Gate` + 8 Gauss bandı + highlight/log + `SpatialHDRUNet` (`ch=16`, DW-Sep, 1/2 ölçek) | `27,722`–`27,725` | `14.47–15.23 ms` | `~41 ms` | `~148.5 ms` (`~6.73 FPS`) |
+| `v6.0` *(Faz 1)* | `LearnableYChromaHDR`: Plateau `γ-CDF` + DDE + `31×31` yerel kontrast + `y_sharp` + 6-ankraj Soft-Ironbow `(Cr,Cb)` | `30` | `8.47–9.08 ms` | `29.18 ms` | `~142 ms` (`~7.04 FPS`) |
+| **`v6.1` *(Faz 2 Lideri)*** | **`LearnableYChromaHDRv61`:** Vektörize `scatter_add_` Plateau `γ-CDF` (kimlik-koruyucu `DR-Gate` karışımlı) + `4×4` strided quantile + çok-ölçekli DDE + çift-hedefli `highlight_tail` (`Y` & `Cr,Cb`) + 6-ankraj Soft-Ironbow | **`29`** | **`5.73 ms`** *(`174.5 FPS`)* | **`17.84 ms`** *(`-38.9%`)* | **`~139 ms`** *(`~7.18 FPS`)* |
 
 ---
 
-## 3. Ana Sayısal Bulgular
-
-### 3.1. Adil Ep 50 vs Ep 50 Kıyaslaması (Checkpoint Asimetrisi Giderilmiş)
-
-Detaylı bootstrap ve 5-dilim tablosu: [`results/fair_ep50_and_split_audit.md`](results/fair_ep50_and_split_audit.md)
-
-| Dilim | Model | `mAP@0.5` | `mAP@.5:.95` | `moLRP` (↑) | `μLRP@0.50` (↑) | `person MR⁻²` (↓) | `FP@0.50` (↓) | `ΔμLRP` vs `jpg_ep50` (`p`) |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | ---: | :---: |
-| **`all_val`** (`1,465`) | `8bit_jpg_ep50` | **76.96** | 47.01 | 40.90 | 42.52 | 36.84% | 4,382 | *ref* |
-| | `v6_0_lrp` *(30 param)* | 76.75 | **47.08** | 41.09 | 42.37 | **35.53%** | 4,455 | `-0.152` (`p=0.304`) |
-| | `v5_2_2_cd` *(27.7K)* | 76.41 | 46.82 | **41.45** | **42.62** | 36.51% | **4,243** | `+0.093` (`p=0.536`) |
-| **`robust_hdr_top20`** (`293`) | `8bit_jpg_ep50` | 76.55 | 48.06 | 43.04 | 42.86 | 34.78% | 676 | *ref* |
-| | `v6_0_lrp` *(30 param)* | 76.13 | 47.56 | 42.10 | **43.46** | **32.25%** | 662 | `+0.596` (`p=0.130`) |
-| | `v5_2_2_cd` *(27.7K)* | **79.93** | **50.22** | **45.13** | 43.35 | 35.50% | **647** | `+0.488` (`p=0.236`) |
-| **`normal_dr_bottom50`** (`733`) | `8bit_jpg_ep50` | **73.61** | **44.57** | **39.31** | 42.09 | 35.38% | 2,224 | *ref* |
-| | `v6_0_lrp` | 73.12 | 44.29 | 39.09 | 41.93 | **34.18%** | 2,261 | `-0.154` (`p=0.430`) |
-| | `v5_2_2_cd` | 72.74 | 43.82 | 39.03 | **42.15** | 35.12% | **2,186** | `+0.066` (`p=0.814`) |
-| **`hotspot_top10`** (`147`) | `8bit_jpg_ep50` | **76.47** | 46.50 | 41.13 | **42.08** | 41.59% | **509** | *ref* |
-| | `v6_0_lrp` | 74.89 | **46.66** | 41.32 | 41.10 | 40.46% | 566 | `-1.016` (`p=0.024`) |
-| | `v5_2_2_cd` | 75.07 | 45.55 | **41.38** | 41.53 | **40.10%** | 514 | `-0.585` (`p=0.168`) |
-
-### 3.2. `best.pt` (mAP@0.5) Seçimiyle 13-Model Özeti
-
-Tam 13-model, 7-dilim, TIDE, COCO-Scale ve Bootstrap tabloları:
-- [`results/final_literature_eval/final_literature_summary.md`](results/final_literature_eval/final_literature_summary.md)
-- [`results/final_literature_eval/final_literature_summary.csv`](results/final_literature_eval/final_literature_summary.csv)
-- [`results/per_class_and_main6.md`](results/per_class_and_main6.md)
-- [`docs/08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md`](docs/08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md)
-
-### 3.3. Donanım Gecikmesi (`GTX 1660 Ti 6 GB`, FP32, `512×640`)
-
-| Model | Ön-Katman Param | Ön-Katman Süresi | Uçtan-Uca (`16-bit → Tespit`) | A100 Eğitim (`bs=8`) |
-| :--- | ---: | :---: | :---: | :---: |
-| `8bit_jpg` | `0` | `—` | `133.57 ms` (`7.49 FPS`) | `~7.2 dk/ep` |
-| `v5_1` | `27,722` | `14.47 ms` (`69.1 FPS`) | `148.49 ms` (`6.73 FPS`) | `~7.2 dk/ep` |
-| `v5_2_2` / `v5_2_2_cd` | `27,725` | `15.23 ms` (`65.7 FPS`) | `~149 ms` (`~6.7 FPS`) | `~7.6 dk/ep` |
-| `v6_0` / `v6_0_lrp` | `30` | `8.47 ms` (`118.1 FPS`) | `~142 ms` (`~7.0 FPS`) | `~6.1 dk/ep` |
-
----
-
-## 4. Temel Grafikler ve Nitel Diagnostikler
-
-### 7 Dinamik Aralık Diliminde LRP / VRU Karşılaştırması (13 Model)
-![LRP 7 Slices](results/final_literature_eval/fig1_lrp_vru_7slices.png)
-
-### TIDE Hata Ayrıştırması & ADAS Yaya/VRU `MR⁻²` Eğrileri
-![TIDE](results/final_literature_eval/fig2_tide_error_breakdown.png)
-![ADAS LAMR](results/final_literature_eval/fig3_vru_fppi_missrate.png)
-
-### `v6.0 Y-Chroma+` Öğrenilen Soft-Ironbow Palet Eğrisi ve 16-bit Çıktı
-![v60 Diagnostics](results/figures/v60_diagnostics.png)
-
-### Dar / Geçiş / Yüksek DR ve Hotspot Sahne Karşılaştırması
-![DR Visual Comparison](results/figures/y_chroma_rgb_comparison.jpg)
-
----
-
-## 5. Kurulum ve Çalıştırma
+## 4. Kurulum, Test ve Yeniden Üretim
 
 ```bash
 pip install -r requirements.txt
 
-# 1) Birim testleri (14/16-bit okuma, forward/backward, gradyan akışı)
+# 1) Tüm birim ve regresyon testlerini çalıştır (16-bit okuma, v6.1 gradyan/dar-DR, LRP@0.50, sequence-disjoint split)
 pytest tests/test_hdr_pipeline.py -v
 
-# 2) Eğitim (örnek: v6.0 Y-Chroma+)
+# 2) Faz 2: Resmi sızıntısız FLIR ADAS v2 üzerinde v6.1 Y-ChromaFast 50-epoch eğitimi
 python scripts/train_compare.py \
-  --config configs/v60_ychroma_resnet50.yaml \
+  --config configs/v61_ychroma_resnet50.yaml \
   --root data/FLIR_ADAS_v2 \
-  --variants hdr_irnet --epochs 50 --batch-size 8 --eval-every-epoch --resume
+  --variants hdr_irnet --epochs 50 --batch-size 8 --eval-every-epoch --resume \
+  --out outputs/run_v6_1_official_50ep
 
-# 3) 13-model literatür değerlendirmesi
-python scripts/eval_literature_final.py --data-root data/FLIR_ADAS_v2 --batch-size 4
+# 3) Faz 2: Resmi val veya bağımsız video_thermal_test üzerinde 7-dilim + TIDE + MR^-2 + Sequence Bootstrap
+python scripts/eval_literature_final.py \
+  --data-root data/FLIR_ADAS_v2 \
+  --drive-out outputs \
+  --registry official \
+  --eval-split val \
+  --sequence-bootstrap \
+  --out-dir results/official_literature_eval
 ```
 
-> **Not:** FLIR ADAS v2 ham veri seti (`data/FLIR_ADAS_v2/`) ve `.pt` model ağırlıkları boyut ve lisans nedeniyle GitHub deposuna dahil edilmemiştir.
+---
+
+## 5. Faz 1 Arşivi (Tarihsel 13-Model Keşif Fazı ve Metodolojik Denetim)
+
+Resmi `images_thermal_val` indirilmeden önce `images_thermal_train` içi rastgele `%85/%15` (`8,302 / 1,465`, `117/117` video çakışmalı) bölünmede elde edilen tüm tarihsel çıktılar bilimsel izlenebilirlik için olduğu gibi korunmuştur:
+
+- Metodolojik denetim (Adil `Ep 50` kıyası & sekans sızıntısı kanıtı): [`results/fair_ep50_and_split_audit.md`](results/fair_ep50_and_split_audit.md)
+- 13-model 7-dilim literatür özeti: [`results/final_literature_eval/final_literature_summary.md`](results/final_literature_eval/final_literature_summary.md) ve [`final_literature_summary.csv`](results/final_literature_eval/final_literature_summary.csv)
+- Sınıf bazlı ve Ana-6 tabloları: [`results/per_class_and_main6.md`](results/per_class_and_main6.md)
+- Faz 1 teknik özet: [`docs/08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md`](docs/08_TermalHDR_Teknik_Ozet_ve_Sayisal_Sonuclar.md)
+
+> **Veri Seti ve Ağırlık Notu:** FLIR ADAS v2 ham veri seti (`data/FLIR_ADAS_v2/`) ve `.pt` model ağırlıkları (`~173 MB`/model) boyut ve Teledyne FLIR lisans koşulları nedeniyle GitHub deposuna dahil edilmemiştir; öğrenilen tüm HDR ön-katman ağırlıkları [`results/learned_hdr_parameters.json`](results/learned_hdr_parameters.json) içinde açık olarak paylaşılmıştır.

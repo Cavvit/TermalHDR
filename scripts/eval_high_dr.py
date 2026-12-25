@@ -37,6 +37,9 @@ from termalhdr.eval.metrics import (
 )
 from termalhdr.models import build_detector_experiment
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from train_compare import split_ids_by_sequence  # noqa: E402
+
 
 def _build_aligned_val_datasets(
     splits: Dict[str, Any],
@@ -44,13 +47,29 @@ def _build_aligned_val_datasets(
     target_classes: Optional[Sequence[str]],
     seed: int,
     max_val: Optional[int] = None,
+    split_mode: str = "frame",
+    eval_split: str = "auto",
 ) -> Tuple[Dict[str, torch.utils.data.Dataset], Dict[str, List[dict]], List[str]]:
-    """Replicate exact common-image_id validation split logic from scripts/train_compare.py."""
+    """Replicate exact common-image_id validation/test split logic from scripts/train_compare.py."""
     unique_modes = list(dict.fromkeys(("16bit" if v == "hdr_irnet" else v) for v in variants))
     if "16bit" not in unique_modes:
         unique_modes.append("16bit")
 
-    split_key = "val" if "val" in splits else "train"
+    if eval_split == "auto":
+        split_key = "val" if "val" in splits else "train"
+    elif eval_split == "train_holdout":
+        if "train" not in splits:
+            raise FileNotFoundError("Requested eval_split='train_holdout' but 'train' split is missing.")
+        split_key = "train"
+    elif eval_split in {"val", "test"}:
+        if eval_split not in splits:
+            raise FileNotFoundError(
+                f"Requested eval_split='{eval_split}' not found in dataset splits {sorted(splits.keys())}."
+            )
+        split_key = eval_split
+    else:
+        raise ValueError(f"Unsupported eval_split='{eval_split}'. Choose from auto, val, test, train_holdout.")
+
     if "8bit_jpg" not in unique_modes and splits[split_key].jpg_dir is not None:
         unique_modes.append("8bit_jpg")
 
@@ -77,8 +96,14 @@ def _build_aligned_val_datasets(
     common_ids = sorted(
         set.intersection(*({int(s["image_id"]) for s in ds.samples} for ds in full_by_mode.values()))
     )
-    if split_key == "val":
+    if split_key in {"val", "test"}:
         val_ids = common_ids
+    elif split_mode == "sequence":
+        id_to_fn = {
+            int(s["image_id"]): str(s.get("file_name", ""))
+            for s in full_by_mode["16bit"].samples
+        }
+        _, val_ids, _, _ = split_ids_by_sequence(id_to_fn, common_ids, val_ratio=0.15, seed=seed)
     else:
         perm = torch.randperm(len(common_ids), generator=torch.Generator().manual_seed(seed)).tolist()
         n_val = max(1, int(0.15 * len(perm)))
@@ -585,6 +610,8 @@ def run_high_dr_eval(
     batch_size: int = 16,
     max_val: Optional[int] = None,
     baseline_ckpt_dir: Optional[Path] = None,
+    split_mode: str = "sequence",
+    eval_split: str = "auto",
 ) -> None:
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     proj_cfg = cfg.get("project", {})
@@ -604,11 +631,17 @@ def run_high_dr_eval(
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[INFO] Device={device} | ckpt_dir={ckpt_dir} | out_dir={out_dir}")
-    print("[INFO] 16-bit val seti dinamik aralık istatistikleri hesaplanıyor...")
+    print(f"[INFO] Device={device} | eval_split={eval_split} | ckpt_dir={ckpt_dir} | out_dir={out_dir}")
+    print("[INFO] 16-bit değerlendirme seti dinamik aralık istatistikleri hesaplanıyor...")
 
     val_ds_map, val_samples_map, class_names = _build_aligned_val_datasets(
-        splits, variants, target_classes, seed, max_val=max_val
+        splits,
+        variants,
+        target_classes,
+        seed,
+        max_val=max_val,
+        split_mode=split_mode,
+        eval_split=eval_split,
     )
     val_id_to_pos: Dict[str, Dict[int, int]] = {
         v: {int(s["image_id"]): idx for idx, s in enumerate(samples)}
@@ -763,7 +796,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument("--out", type=Path, default=None, help="Output directory (default: <ckpt-dir>/high_dr_eval)")
     parser.add_argument("--variants", nargs="+", default=["8bit_jpg", "8bit_minmax", "hdr_irnet"])
-    parser.add_argument("--tags", nargs="+", default=["last", "best"], choices=["last", "best", "best_lrp"])
+    parser.add_argument(
+        "--tags",
+        nargs="+",
+        default=["last", "best"],
+        choices=["last", "best", "best_lrp", "best_molrp"],
+    )
+    parser.add_argument(
+        "--eval-split",
+        type=str,
+        default="auto",
+        choices=["auto", "val", "test", "train_holdout"],
+        help="Evaluation split ('val' for official images_thermal_val, 'test' for video_thermal_test)",
+    )
+    parser.add_argument("--split-mode", type=str, default="sequence", choices=["sequence", "frame"])
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--max-val", type=int, default=None)
     args = parser.parse_args(argv)
@@ -782,6 +828,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         batch_size=args.batch_size,
         max_val=args.max_val,
         baseline_ckpt_dir=args.baseline_ckpt_dir,
+        split_mode=args.split_mode,
+        eval_split=args.eval_split,
     )
     return 0
 

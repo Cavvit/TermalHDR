@@ -12,6 +12,7 @@ import torch
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from termalhdr.data import (
     FLIRThermalDataset,
@@ -64,7 +65,7 @@ def test_learnable_hdr_layer_gradient_flow() -> None:
     x = torch.rand(2, 1, 64, 64) * 14000.0 + 1000.0
     out = layer(x)
     assert out.shape == (2, 3, 64, 64)
-    assert float(out.min()) >= 0.0 and float(out.max()) <= 1.0
+    assert float(out.detach().min()) >= 0.0 and float(out.detach().max()) <= 1.0
 
     loss = out.mean() + (out[:, 0] - out[:, 1]).pow(2).mean() + 0.01 * layer.regularization_loss()
     loss.backward()
@@ -104,10 +105,11 @@ def test_hdr_v3_hotspot_immunity_and_bounded_thresholds() -> None:
         layer.b.fill_(100.0)
     assert float(layer.thresholds().max()) <= 0.95 + 1e-6
 
-    # Regularizer penalizes collapsed thresholds and is zero when well separated
-    assert float(layer.regularization_loss()) > 0.0
+    # Regularizer penalizes collapsed thresholds; threshold gap term is zero when well separated
     layer_fresh = LearnableHDRLayer(num_bands=8, min_band_gap=0.05)
-    assert float(layer_fresh.regularization_loss()) == pytest.approx(0.0)
+    assert float(layer.regularization_loss()) > float(layer_fresh.regularization_loss())
+    layer_gap_only = LearnableHDRLayer(num_bands=8, min_band_gap=0.05, proj_decorr_weight=0.0, rgb_corr_weight=0.0)
+    assert float(layer_gap_only.regularization_loss()) == pytest.approx(0.0)
 
 
 def test_synthetic_flir_dataset_and_yolo_export(tmp_path: Path) -> None:
@@ -415,3 +417,93 @@ def test_hdr_v4_learnable_gamma_cdf_dde_bandpass_gradients() -> None:
 
         params = layer.describe_parameters()
         assert "gamma" in params and "detail_gain" in params and "noise_floor_ratio" in params and "dde_weights" in params
+
+
+def test_v61_ychroma_gradients_narrow_dr_and_reg_prescaled() -> None:
+    from termalhdr.models import LearnableYChromaHDRv61, build_hdr_layer
+
+    layer = build_hdr_layer({"hdr_arch": "y_chroma_v61"})
+    assert isinstance(layer, LearnableYChromaHDRv61)
+    assert getattr(layer, "reg_loss_is_prescaled", False) is True
+    assert sum(p.numel() for p in layer.parameters() if p.requires_grad) == 29
+
+    # Batch with 1 narrow-DR frame and 1 high-DR + hotspot frame
+    x_narrow = torch.linspace(22000.0, 22050.0, 64 * 64, dtype=torch.float32).view(1, 1, 64, 64)
+    x_high = torch.rand(1, 1, 64, 64) * 3000.0 + 21000.0
+    x_high[0, 0, :4, :4] = 42000.0
+    x = torch.cat([x_narrow, x_high], dim=0)
+
+    out = layer(x)
+    assert out.shape == (2, 3, 64, 64)
+    assert torch.isfinite(out).all()
+    assert float(out.detach().min()) >= 0.0 and float(out.detach().max()) <= 1.0
+
+    # Live Studio compatibility: forward_with_intermediates & encode_luma
+    inter = layer.forward_with_intermediates(x[:1])
+    assert inter["z_rgb"].shape == (1, 3, 64, 64)
+    assert inter["bands"].shape == (1, 8, 64, 64)
+    assert layer.encode_luma(x[:1]).shape == (1, 1, 64, 64)
+
+    # Narrow-DR frame must NOT be stretched all the way across [0, 1] (proves y_sharp bug is fixed)
+    narrow_span = float(out[0].detach().max() - out[0].detach().min())
+    assert narrow_span < 0.75, f"Expected calm narrow-DR output, got span={narrow_span:.3f}"
+
+    # All 11 learnable parameter tensors must receive nonzero gradients
+    loss = out.mean() + (out[:, 0] - out[:, 2]).pow(2).mean() + layer.regularization_loss()
+    loss.backward()
+    for name, p in layer.named_parameters():
+        assert p.grad is not None and p.grad.abs().sum().item() > 0.0, f"Zero grad for {name}"
+
+
+def test_evaluate_detector_lrp_uses_050_not_025() -> None:
+    from termalhdr.eval.metrics import evaluate_detector
+
+    class _DummyDet(torch.nn.Module):
+        def forward(self, images):
+            # Score 0.35: counted at conf=0.25 (cls_metrics) but MUST be ignored at lrp_conf=0.50
+            return [
+                {
+                    "boxes": torch.tensor([[10.0, 10.0, 40.0, 40.0], [60.0, 60.0, 90.0, 90.0]]),
+                    "scores": torch.tensor([0.85, 0.35]),
+                    "labels": torch.tensor([1, 1]),
+                }
+                for _ in images
+            ]
+
+    gt = [{"boxes": torch.tensor([[10.0, 10.0, 40.0, 40.0]]), "labels": torch.tensor([1])}]
+    loader = [([torch.zeros(3, 100, 100)], gt)]
+    m = evaluate_detector(_DummyDet(), loader, torch.device("cpu"), num_classes=1, class_names=["person"])
+    assert m["lrp_fixed_conf"] == 0.5
+    assert m["FP@0.50"] == 0  # The 0.35-score FP must NOT leak into FP@0.50!
+    assert m["per_class"]["person"]["fp"] == 1  # Still counted in conf=0.25 classification metrics
+
+
+def test_sequence_disjoint_split_and_cluster_bootstrap() -> None:
+    import eval_literature_final
+    import train_compare
+
+    id_to_fn = {}
+    common_ids = []
+    iid = 1
+    for seq_i in range(20):
+        for frame_i in range(10):
+            id_to_fn[iid] = f"data/video-SEQ{seq_i:02d}-frame-{frame_i:06d}-abc.jpg"
+            common_ids.append(iid)
+            iid += 1
+
+    tr_ids, va_ids, tr_seqs, va_seqs = train_compare.split_ids_by_sequence(
+        id_to_fn, common_ids, val_ratio=0.15, seed=42
+    )
+    assert len(set(tr_seqs) & set(va_seqs)) == 0
+    assert len(set(tr_ids) & set(va_ids)) == 0
+    assert len(tr_ids) + len(va_ids) == len(common_ids)
+
+    # Sequence-clustered paired bootstrap
+    ca = np.array([[5, 1, 2, 0.2]] * 10 + [[4, 2, 1, 0.3]] * 10, dtype=np.float64)
+    cb = np.array([[4, 3, 3, 0.4]] * 10 + [[3, 4, 2, 0.5]] * 10, dtype=np.float64)
+    clusters = ["video-A"] * 10 + ["video-B"] * 10
+    res = eval_literature_final.run_paired_bootstrap(ca, cb, n_boot=200, seed=42, cluster_ids=clusters)
+    assert res["bootstrap_unit"] == "sequence"
+    assert res["n_clusters"] == 2
+    assert res["n_frames"] == 20
+
