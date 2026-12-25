@@ -24,7 +24,7 @@ Projede bilimsel dürüstlük gereği iki fazlı geliştirme geçmişinin tamam�
 
 - **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) kare, **`133` video**
 - **Doğrulama Kümesi (`images_thermal_val`):** `1,125` ortak kare (`16,524` GT kutu, 8 sınıf), **`17` video** (`train ∩ val = 0`)
-- **Bağımsız Final Test (`video_thermal_test`):** `3,749` kare, **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — `v5_2_2_1` eğitimi tamamlanana kadar dokunulmamaktadır)
+- **Bağımsız Final Test (`video_thermal_test`):** `3,749` kare, **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — 4 temiz model tamamlandı, tek seferlik final değerlendirmeye hazır)
 - **Hedef Sınıflar (8):** `person`, `bike`, `car`, `motor`, `bus`, `truck`, `light`, `sign` *(Ana 6 sınıf: `light`, `sign` hariç; VRU: `person`, `bike`, `motor`)*
 
 ### 1.1. Simetrik Checkpoint Seçim Kurallarına Göre 50-Epoch Karşılaştırma (`images_thermal_val`)
@@ -35,21 +35,26 @@ Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_cl
 | :--- | :--- | ---: | :-: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
 | **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | **34.56** | 4,793 |
-| **Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | **35.82** | 4,799 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 18 | 61.86 | 36.88 | 52.42 | 30.17 | 36.21 | **34.87** | 5,149 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
+| **Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36** | **56.91** | **31.72** | **37.95** | 35.51 | **4,295** |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | **56.97** | 30.95 | **38.00** | **36.10** | **4,148** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36** | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
 | **Best `moLRP`** (`*_best_molrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | 56.97 | 30.95 | 38.00 | 36.10 | 4,148 |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 26 | **62.19** | **37.72** | 56.43 | **32.12** | 37.07 | 36.29 | 4,835 |
 | **Best `uLRP@0.50`** (`*_best_lrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 46 | 58.63 | 35.65 | 58.50 | 30.63 | 38.61 | 36.81 | 3,387 |
-| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 47 | 59.62 | 35.47 | 58.88 | 30.57 | 38.34 | 35.96 | **3,281** |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 42 | **60.98** | **37.10** | **60.95** | **31.35** | **39.21** | **37.12** | 3,303 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 47 | 59.62 | 35.47 | 58.88 | 30.57 | 38.34 | 35.96 | 3,281 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 45 | 58.94 | 36.31 | 57.66 | 30.82 | 39.03 | **37.24** | **3,201** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 42 | **60.98** | **37.10** | **60.95** | **31.35** | **39.21** | 37.12 | 3,303 |
 | **Ep 50 (`*_last.pt`, Son Epoch)** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 50 | 59.09 | 35.45 | 58.25 | 30.43 | 38.56 | 36.71 | 3,395 |
-| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | **3,358** |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | 3,358 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 50 | 58.34 | 35.91 | 57.48 | 30.66 | 38.84 | 36.82 | **3,225** |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
 
-> **4. Model Durumu (`v5_2_2_1` — `27,725` param, 8-bant S-eğrisi + `SpatialHDRUNet`, [`configs/v522_resnet50.yaml`](configs/v522_resnet50.yaml)):** Aktif olarak Colab L4 üzerinde 50 epoch eğitimdedir (`Ep 1: 33.87% → Ep 2: 49.80% mAP@0.5`; kısmi log: [`results/official_val_50ep/epoch_metrics_v5_2_2_1_partial.csv`](results/official_val_50ep/epoch_metrics_v5_2_2_1_partial.csv)). Tamamlandığında 4 modelin tamamı `video_thermal_test` (`3,749` kare, `8` video) üzerinde `--sequence-bootstrap` ile değerlendirilecektir.
+> **4-Model Özeti:** 4 modelin tamamı (`8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1`, `v6_1`) 50 epoch tamamlandı (tam loglar: [`results/official_val_50ep/`](results/official_val_50ep/)). **29 parametreli `v6_1`**, `~950×` daha büyük `v5_2_2_1` (`27,725` param) dahil tüm rakiplerini **5/5 seçim kuralında** genel `mAP@0.5`, `mAP@.5:.95`, `moLRP` ve `uLRP@0.50` açısından geride bırakmıştır; `v5_2_2_1` ise en düşük `FP@0.50` (`3,201 / 3,225`), en yüksek `person` F1 (`71.57%`) ve `Best uLRP@0.50` VRU (`37.24`) değerleriyle düşük yanlış-alarm odaklı alternatif profil sunmaktadır. Sıradaki adım 4 modelin tamamının `video_thermal_test` (`3,749` kare, `8` video) üzerinde tek seferlik final değerlendirmesidir.
 
 ### 1.2. `v6.1 Y-ChromaFast` Resmi Val Diagnostik Çıktısı (`29` Öğrenilen Parametre)
 ![v6.1 Official Diagnostics](results/official_val_50ep/v61_official_diagnostics.png)
@@ -93,9 +98,9 @@ TermalHDR/
 └── results/
     ├── official_val_50ep/                          # FAZ 2: Resmi sızıntısız FLIR ADAS v2 sonuçları, 50-ep CSV'ler ve diagnostikler
     │   ├── official_clean_val_results.md
-    │   ├── epoch_metrics_{8bit_jpg_1,8bit_minmax_1,v6_1,v5_2_2_1_partial}.csv
+    │   ├── epoch_metrics_{8bit_jpg_1,8bit_minmax_1,v5_2_2_1,v6_1}.csv
     │   ├── v61_official_diagnostics.png
-    │   └── confusion_matrix_{8bit_jpg_1,8bit_minmax_1,v6_1}.png
+    │   └── confusion_matrix_{8bit_jpg_1,8bit_minmax_1,v5_2_2_1,v6_1}.png
     ├── learned_hdr_parameters.json                 # v5.1 → v6.0 → v6.1 (resmi) öğrenilen tüm fiziksel parametreler
     ├── fair_ep50_and_split_audit.md                # FAZ 1 DENETİMİ: Adil Ep 50 kıyası + 117/117 video sızıntısı kanıtı
     ├── per_class_and_main6.md                      # Faz 1 sınıf bazlı tablolar

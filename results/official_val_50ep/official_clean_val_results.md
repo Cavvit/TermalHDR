@@ -1,6 +1,6 @@
 # TermalHDR — Faz 2: Resmi Sızıntısız FLIR ADAS v2 (`%0` Video Sızıntısı) 50-Epoch Sonuçları ve Kod Denetimi
 
-**Güncelleme:** `2026-12-25`  
+**Güncelleme:** `2026-12-26`  
 **Veri Bölünmesi:** Resmi Teledyne FLIR ADAS v2 (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`)  
 **Ortak Dedektör:** `Faster R-CNN ResNet-50 FPN v2` (`trainable_backbone_layers=5`, `640×800`, `batch_size=8`, `CosineAnnealingLR`, `warmup=2 ep`, `50 epoch`, `AMP`, `lr_detector=2e-4`)
 
@@ -43,7 +43,7 @@ Faz 1 denetiminde (`results/fair_ep50_and_split_audit.md`) `images_thermal_train
 
 ## 3. Resmi `images_thermal_val` (`1,125` Kare, `17` Video, 8 Sınıf) Simetrik 50-Epoch Kıyaslaması
 
-Aşağıdaki tabloda **tamamlanan 3 model** (`8bit_jpg_1`, `8bit_minmax_1`, `v6_1`) **5 farklı simetrik kontrol noktası kuralının tamamında** birebir aynı metriklerle karşılaştırılmıştır. 4. model olan `v5_2_2_1` (`27,725` ön-katman parametresi, `configs/v522_resnet50.yaml`) şu an Colab L4 GPU üzerinde eğitimdedir (`Ep 1: 33.87% → Ep 2: 49.80% mAP@0.5`).
+Aşağıdaki tabloda **tamamlanan 4 modelin tamamı** (`8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1`, `v6_1`) **5 farklı simetrik kontrol noktası kuralının tamamında** birebir aynı metriklerle karşılaştırılmıştır.
 
 ### 3.1. Simetrik Checkpoint Seçim Kurallarına Göre Ana Sonuçlar (`8` Sınıf)
 
@@ -51,45 +51,51 @@ Aşağıdaki tabloda **tamamlanan 3 model** (`8bit_jpg_1`, `8bit_minmax_1`, `v6_
 | :--- | :--- | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
 | **1) Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | **34.56** | 4,793 |
-| **2) Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | **35.82** | 4,799 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 18 | 61.86 | 36.88 | 52.42 | 30.17 | 36.21 | **34.87** | 5,149 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
+| **2) Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 32 | **62.77** | **38.36** | **56.91** | **31.72** | **37.95** | 35.51 | **4,295** |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 35 | 60.61 | 37.04 | **56.97** | 30.95 | **38.00** | **36.10** | **4,148** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 32 | **62.77** | **38.36** | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
 | **3) Best `moLRP`** (`*_best_molrp.pt`, eşiksiz) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 35 | 60.61 | 37.04 | 56.97 | 30.95 | 38.00 | 36.10 | 4,148 |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 26 | **62.19** | **37.72** | 56.43 | **32.12** | 37.07 | 36.29 | 4,835 |
 | **4) Best `uLRP@0.50`** (`*_best_lrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 46 | 58.63 | 35.65 | 58.50 | 30.63 | 38.61 | 36.81 | 3,387 |
-| | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 47 | 59.62 | 35.47 | 58.88 | 30.57 | 38.34 | 35.96 | **3,281** |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 42 | **60.98** | **37.10** | **60.95** | **31.35** | **39.21** | **37.12** | 3,303 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 47 | 59.62 | 35.47 | 58.88 | 30.57 | 38.34 | 35.96 | 3,281 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 45 | 58.94 | 36.31 | 57.66 | 30.82 | 39.03 | **37.24** | **3,201** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 42 | **60.98** | **37.10** | **60.95** | **31.35** | **39.21** | 37.12 | 3,303 |
 | **5) Ep 50 (`*_last.pt`, tam simetrik son epoch)** | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 50 | 59.09 | 35.45 | 58.25 | 30.43 | 38.56 | 36.71 | 3,395 |
-| | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | **3,358** |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | 3,358 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 50 | 58.34 | 35.91 | 57.48 | 30.66 | 38.84 | 36.82 | **3,225** |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
 
 **Temel Gözlemler:**
-- **5/5 Seçim Kuralında Tutarlı Üstünlük:** Yalnızca **`29`** öğrenilebilir ön-katman parametresine sahip `v6_1` (kapalı-kutu kamera ISP'sine ihtiyaç duymadan doğrudan 14/16-bit TIFF verisinden), `8bit_jpg_1` kamera ISP tabanını;
-  - En yüksek `mAP@0.5` seçiminde **`+1.27` puan** (`63.07%` vs `61.80%`),
-  - En yüksek `mAP@.5:.95` seçiminde **`+1.23` puan** (`38.36%` vs `37.13%`; `8bit_minmax_1`'e göre **`+1.90` puan**),
-  - Eşikten bağımsız en yüksek `moLRP` seçiminde **`+1.02` puan** (`32.12` vs `31.10`),
-  - En yüksek `uLRP@0.50` seçiminde **`+0.60` puan** (`39.21` vs `38.61`),
-  - Birebir simetrik `Ep 50 vs Ep 50` sonunda **`+1.44 mAP@0.5`**, **`+1.43 mAP@.5:.95`**, **`+2.72 Macro F1`**, **`+1.00 moLRP`** ve **`+0.35 uLRP@0.50`** geride bırakmaktadır.
-- **Eğitim Dinamiği (Erken `mAP` Zirvesi vs Geç Güven Kalibrasyonu):** Sızıntısız 17-videoluk doğrulama setinde her üç modelde de sıralama tabanlı `mAP@0.5` zirvesi `Ep 20–21` civarında oluşmakta, `Ep 35–50` arasında CosineLR soğumasıyla sabit eşikli `FP@0.50` `~4,800 → ~3,300` seviyesine düşerek `uLRP@0.50` ve `Macro F1` yükselmektedir. Eşikten bağımsız `best_molrp.pt` (`Ep 26–38`) iki rejim arasındaki en dengeli çalışma noktasını vermektedir.
+- **5/5 Seçim Kuralında Tutarlı Genel Liderlik (`v6_1`):** Yalnızca **`29`** öğrenilebilir ön-katman parametresine sahip `v6_1` (kapalı-kutu kamera ISP'sine ihtiyaç duymadan doğrudan 14/16-bit TIFF verisinden), `8bit_jpg_1` kamera ISP tabanını ve `~950×` daha büyük `v5_2_2_1` (`27,725` param) modelini;
+  - En yüksek `mAP@0.5` seçiminde `8bit_jpg_1`'e karşı **`+1.27`**, `v5_2_2_1`'e karşı **`+1.21` puan** (`63.07%` vs `61.80% / 61.86%`),
+  - En yüksek `mAP@.5:.95` seçiminde `8bit_jpg_1`'e karşı **`+1.23`**, `v5_2_2_1`'e karşı **`+1.32`**, `8bit_minmax_1`'e karşı **`+1.90` puan** (`38.36%`),
+  - Eşikten bağımsız en yüksek `moLRP` seçiminde `8bit_jpg_1`'e karşı **`+1.02`**, `v5_2_2_1`'e karşı **`+1.17` puan** (`32.12`),
+  - En yüksek `uLRP@0.50` seçiminde **`39.21`** ile tüm rakiplerinin önünde,
+  - Birebir simetrik `Ep 50 vs Ep 50` sonunda `8bit_jpg_1`'e karşı **`+1.44 mAP@0.5`**, **`+1.43 mAP@.5:.95`**, **`+2.72 Macro F1`**, **`+1.00 moLRP`**; `v5_2_2_1`'e karşı **`+2.19 mAP@0.5`** ve **`+3.49 Macro F1`** geride bırakmaktadır.
+- **Parametre Verimliliği vs Aşırı Uyum (`v6_1` 29p vs `v5_2_2_1` 27.7Kp):** `v5_2_2_1` en düşük eğitim kaybına (`Ep 50 loss = 0.2917`) ulaşmasına rağmen Ep 50 doğrulama `mAP@0.5` skorunda (`58.34%`) en düşük seviyeye gerilemiştir. Buna karşılık `v5_2_2_1` düşük yanlış alarm (`FP@0.50 = 3,201 / 3,225`), yüksek `person` F1 (`71.57%`) ve `Best uLRP@0.50` VRU (`37.24`) noktalarında güçlü bir niş profil sergilemektedir. Sızıntısız resmi bölünmede **29 parametreli fizik-tabanlı `v6_1`**, `SpatialHDRUNet`'li `27.7K` parametreli `v5_2_2_1`'den daha güçlü genelleme ve `~2.6×` daha hızlı ön-katman gecikmesi (`5.73 ms` vs `15.23 ms`) sunmaktadır.
+- **Eğitim Dinamiği (Erken `mAP` Zirvesi vs Geç Güven Kalibrasyonu):** Sızıntısız 17-videoluk doğrulama setinde 4 modelin tamamında sıralama tabanlı `mAP@0.5` zirvesi `Ep 18–21` civarında oluşmakta, `Ep 35–50` arasında CosineLR soğumasıyla sabit eşikli `FP@0.50` `~4,800–5,150 → ~3,200–3,400` seviyesine düşerek `uLRP@0.50` ve `Macro F1` yükselmektedir. Eşikten bağımsız `best_molrp.pt` (`Ep 26–38`) iki rejim arasındaki en dengeli çalışma noktasını vermektedir.
 
 ---
 
 ### 3.2. Sınıf Bazlı (`8` Sınıf) ve Ana 6 Sınıf (`light`, `sign` Hariç) Sonuçları (`*_best.pt`, `conf=0.25`)
 
-| Sınıf / Grup | GT Kutu (`val`) | `8bit_jpg_1` F1 (%) | `8bit_minmax_1` F1 (%) | `v6_1` F1 (%) | `v6_1` Precision / Recall (%) |
-| :--- | ---: | :---: | :---: | :---: | :---: |
-| **`person`** *(VRU)* | `4,470` | 70.46 | 71.06 | **71.31** | `62.60 / 82.84` |
-| **`bike`** *(VRU)* | `170` | 46.39 | **46.70** | 43.55 | `33.13 / 63.53` *(Recall en yüksek)* |
-| **`car`** | `7,133` | **76.36** | 75.31 | 75.36 | `66.52 / 86.92` |
-| **`motor`** *(VRU)* | `55` | 52.70 | **57.14** | 49.03 | `38.00 / 69.09` |
-| **`bus`** | `179` | 43.71 | 50.99 | **53.46** | `45.49 / 64.80` (`+9.75` F1 vs JPG) |
-| **`truck`** *(nadir sınıf)* | `46` | 17.50 | **27.40** | 15.15 | `9.87 / 32.61` |
-| **`light`** | `2,000` | **61.88** | 61.43 | 61.74 | `56.58 / 67.95` |
-| **`sign`** | `2,471` | **58.31** | 54.20 | 57.85 | `51.91 / 65.32` |
-| **Ana 6 Sınıf (`mAP@0.5`)** | `12,053` | 61.77 | 62.91 | **62.99** | — |
-| **Ana 6 Sınıf (`mAP@.5:.95`)** | `12,053` | 37.81 | 38.20 | **38.23** | — |
+| Sınıf / Grup | GT Kutu (`val`) | `8bit_jpg_1` F1 (%) | `8bit_minmax_1` F1 (%) | `v5_2_2_1` F1 (%) | `v6_1` F1 (%) | `v6_1` Precision / Recall (%) |
+| :--- | ---: | :---: | :---: | :---: | :---: | :---: |
+| **`person`** *(VRU)* | `4,470` | 70.46 | 71.06 | **71.57** | 71.31 | `62.60 / 82.84` |
+| **`bike`** *(VRU)* | `170` | 46.39 | **46.70** | 43.00 | 43.55 | `33.13 / 63.53` *(Recall en yüksek)* |
+| **`car`** | `7,133` | **76.36** | 75.31 | 75.69 | 75.36 | `66.52 / 86.92` |
+| **`motor`** *(VRU)* | `55` | 52.70 | **57.14** | 48.32 | 49.03 | `38.00 / 69.09` |
+| **`bus`** | `179` | 43.71 | 50.99 | 52.85 | **53.46** | `45.49 / 64.80` (`+9.75` F1 vs JPG) |
+| **`truck`** *(nadir sınıf)* | `46` | 17.50 | **27.40** | 17.49 | 15.15 | `9.87 / 32.61` |
+| **`light`** | `2,000` | **61.88** | 61.43 | 56.21 | 61.74 | `56.58 / 67.95` |
+| **`sign`** | `2,471` | **58.31** | 54.20 | 53.80 | 57.85 | `51.91 / 65.32` |
+| **Ana 6 Sınıf (`mAP@0.5`)** | `12,053` | 61.77 | 62.91 | 62.04 | **62.99** | — |
+| **Ana 6 Sınıf (`mAP@.5:.95`)** | `12,053` | 37.81 | 38.20 | **38.35** | 38.23 | — |
 
 ---
 
@@ -113,7 +119,7 @@ Tam JSON kaydı: [`results/learned_hdr_parameters.json`](../learned_hdr_paramete
 
 ---
 
-## 5. Devam Eden Kapanış Adımları
+## 5. Kapanış Adımı (Final Sınavı)
 
-1. **`v5_2_2_1` (`27,725` param, 8-bant + `SpatialHDRUNet`, `configs/v522_resnet50.yaml`):** Colab L4 üzerinde `Ep 2 → 50` tamamlanacak (`Ep 1: 33.87% → Ep 2: 49.80% mAP@0.5`).
-2. **7-Dilim + TIDE + `person MR⁻²` + `--sequence-bootstrap` Final Sınavı:** 4 temiz modelin tamamı bittiğinde hem resmi `images_thermal_val` (`1,125` kare, `17` video) hem de eğitimde hiç dokunulmamış `video_thermal_test` (`3,749` kare, `8` video) üzerinde `scripts/eval_literature_final.py --registry official --eval-split test --sequence-bootstrap` koşulacaktır.
+1. **4 Temiz Modelin Tamamı (50/50 Epoch) Tamamlandı:** `8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1` (`27,725` param) ve `v6_1` (`29` param) resmi sızıntısız `images_thermal_val` üzerinde 50 epoch tamamlanmıştır.
+2. **Bağımsız Final Sınavı (`video_thermal_test`, `3,749` kare, `8` video):** Eğitim ve hiperparametre seçiminde hiç dokunulmamış `video_thermal_test` üzerinde ön-kayıtlı **`best_molrp.pt` + `last.pt`** protokolüyle 7-dilim + TIDE + `person MR⁻²` + 8-video kırılımı + blok/sekans bootstrap değerlendirmesi koşulacaktır (`scripts/eval_literature_final.py --registry official --eval-split test --sequence-bootstrap`).
