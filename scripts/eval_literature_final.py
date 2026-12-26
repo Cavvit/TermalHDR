@@ -866,7 +866,13 @@ def compute_lamr_fppi(
     ref_fppi = np.logspace(-2.0, 0.0, 9)  # 10^-2 .. 10^0 (9 points)
 
     if total_gt == 0:
-        return {"LAMR_pct": 0.0, "total_gt": 0, "fppi_curve": [], "mr_curve": []}
+        return {
+            "LAMR_pct": None,
+            "total_gt": 0,
+            "status": "no_ground_truth",
+            "fppi_curve": [],
+            "mr_curve": [],
+        }
     if not preds_all:
         return {
             "LAMR_pct": 100.0,
@@ -1215,15 +1221,45 @@ def run_paired_bootstrap(
     d_lrp = a_lrp - b_lrp
     d_f1 = a_f1 - b_f1
 
-    def _summarize(obs_diff: float, dist: np.ndarray) -> Dict[str, Any]:
+    # Paired cluster permutation test under H0 (exchangeable A/B within each cluster/unit)
+    # Preserves pooled box/frame weighting while testing the exact null hypothesis.
+    max_exact_perm = 18
+    if n <= max_exact_perm:
+        bits = ((np.arange(1 << n, dtype=np.uint32)[:, None] >> np.arange(n, dtype=np.uint32)[None, :]) & 1)
+        swap = bits == 1  # [2^n, n]
+        p_method = "exact_cluster_permutation"
+    else:
+        n_perm = min(max(int(n_boot), 10000), 100000)
+        perm_rng = np.random.default_rng(seed + 10007)
+        swap = perm_rng.integers(0, 2, size=(n_perm, n), dtype=np.uint8) == 1
+        p_method = "mc_cluster_permutation"
+
+    # Vectorized pooled totals under each A/B swap:
+    # tot_a_perm = sum_i (arr_b[i] if swap[i] else arr_a[i]) = sum_a + swap @ (arr_b - arr_a)
+    sum_a = arr_a.sum(axis=0)
+    sum_b = arr_b.sum(axis=0)
+    diff_ba = arr_b - arr_a  # [n, 4]
+    swap_f = swap.astype(np.float64)
+    delta_swap = swap_f @ diff_ba  # [P, 4]
+    perm_a_lrp, perm_a_f1 = _scores_from_totals(sum_a[None, :] + delta_swap)
+    perm_b_lrp, perm_b_f1 = _scores_from_totals(sum_b[None, :] - delta_swap)
+    perm_d_lrp = perm_a_lrp - perm_b_lrp
+    perm_d_f1 = perm_a_f1 - perm_b_f1
+
+    def _summarize(obs_diff: float, dist: np.ndarray, perm_dist: np.ndarray) -> Dict[str, Any]:
         lo, hi = float(np.percentile(dist, 2.5)), float(np.percentile(dist, 97.5))
-        p_val = float(2.0 * min(np.mean(dist <= 0.0), np.mean(dist >= 0.0)))
+        n_ext = int(np.sum(np.abs(perm_dist) >= abs(obs_diff) - 1e-12))
+        if p_method == "exact_cluster_permutation":
+            p_val = float(n_ext / float(len(perm_dist)))
+        else:
+            p_val = float((n_ext + 1) / float(len(perm_dist) + 1))
         p_val = min(max(p_val, 0.0), 1.0)
         return {
             "diff": round(float(obs_diff), 3),
             "ci95_lo": round(lo, 3),
             "ci95_hi": round(hi, 3),
             "p_value": round(p_val, 4),
+            "p_method": p_method,
             "significant_95": bool(lo > 0.0 or hi < 0.0),
         }
 
@@ -1233,8 +1269,9 @@ def run_paired_bootstrap(
         "bootstrap_unit": unit,
         "insufficient_clusters": False,
         "n_boot": int(n_boot),
-        "d_uLRP_Score_050": _summarize(float(obs_a_lrp - obs_b_lrp), d_lrp),
-        "d_Micro_F1_050": _summarize(float(obs_a_f1 - obs_b_f1), d_f1),
+        "p_method": p_method,
+        "d_uLRP_Score_050": _summarize(float(obs_a_lrp - obs_b_lrp), d_lrp, perm_d_lrp),
+        "d_Micro_F1_050": _summarize(float(obs_a_f1 - obs_b_f1), d_f1, perm_d_f1),
     }
 
 
@@ -1363,7 +1400,7 @@ def compute_per_video_and_lovo_analysis(
             cls050_v = compute_detection_classification_metrics(
                 p_vid, g_vid, len(class_names), class_names=class_names, iou_threshold=0.50, conf_threshold=0.50
             )
-            lamr_p = compute_lamr_fppi(p_vid, g_vid, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": 0.0}
+            lamr_p = compute_lamr_fppi(p_vid, g_vid, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": None}
             pf1_025 = round(100.0 * float(cls025_v["per_class"].get("person", {}).get("f1", 0.0)), 3)
             pf1_050 = round(100.0 * float(cls050_v["per_class"].get("person", {}).get("f1", 0.0)), 3)
             fp_050 = int(lrp_v["FP@0.50"])
@@ -1405,7 +1442,7 @@ def compute_per_video_and_lovo_analysis(
                 p_keep = [preds_all[sp.key][iid] for iid in keep_ids]
                 coco_k = compute_map_metrics(p_keep, g_keep, num_classes=len(class_names))
                 lrp_k = compute_lrp_metrics(p_keep, g_keep, class_names, iou_threshold=0.50, fixed_conf=0.50)
-                lamr_k = compute_lamr_fppi(p_keep, g_keep, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": 0.0}
+                lamr_k = compute_lamr_fppi(p_keep, g_keep, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": None}
                 lovo_by_model[sp.key][dropped_vid] = {
                     "frames_kept": len(keep_ids),
                     "mAP50": round(100.0 * coco_k["mAP@0.5"], 3),
@@ -1571,7 +1608,7 @@ def save_fig3_vru_fppi(results: Dict[str, Any], specs: Sequence[ModelSpec], out_
     for ax, (sl, key, title) in zip(axes, panels):
         for sp in specs:
             d = results["slices"][sl][sp.key]["adas_lamr"][key]
-            if not d.get("plot_fppi"):
+            if not d.get("plot_fppi") or d.get("LAMR_pct") is None:
                 continue
             lw, ls, alpha = _model_plot_style(sp)
             ax.loglog(
@@ -1801,6 +1838,11 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
             f"{d2['diff']:+.3f} [{d2['ci95_lo']:+.3f}, {d2['ci95_hi']:+.3f}] |"
         )
 
+    def _fmt_pct(val: Any) -> str:
+        return "N/A" if val is None else f"{float(val):.2f}%"
+
+    all_slice_display = "all_test" if str(meta.get("eval_split", "")) == "test" else "all_val"
+
     # Markdown report
     md_lines = [
         f"# TermalHDR — Final Literatür Değerlendirme Raporu (`{split_lbl}`: {n_total:,} Kare, {n_seq} Video)",
@@ -1808,9 +1850,9 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
         f"- **Üretim Tarihi:** `{time.strftime('%Y-%m-%d %H:%M:%S')}`",
         f"- **Bölünme ve Bütünlük:** `{meta.get('eval_split', 'auto')}` (`{n_total:,}` ortak kare, `{n_empty}` boş GT karesi dahil `skip_empty={meta.get('skip_empty', False)}`, `{n_seq}` ayrık video sekansı)",
         f"- **Değerlendirilen Model Sayısı:** `{len(specs)}` (`{', '.join(sp.key for sp in specs)}`)",
-        "- **Metrik Tanımları:** 101-noktalı COCO-stili AP (maskeli GT eşleştirmeli), LRP (Oksuz et al., ECCV 2018 / TPAMI 2021), TIDE-benzeri (FP-Suppression ΔAP), FLIR-uyarlı MR⁻² (`[10⁻², 10⁰]` FPPI, ignore/reasonable alt kümesiz), Video-Kümeli & Zaman-Bloklu Eşleştirilmiş Bootstrap.",
+        "- **Metrik Tanımları:** 101-noktalı COCO-stili AP (maskeli GT eşleştirmeli, score>=0.05), LRP (Oksuz et al., ECCV 2018 / TPAMI 2021), TIDE-benzeri (FP-Suppression ΔAP), FLIR-uyarlı MR⁻² (`[10⁻², 10⁰]` FPPI, ignore/reasonable alt kümesiz, 0 GT → N/A), Video-Kümeli & Zaman-Bloklu Eşleştirilmiş Bootstrap (%95 CI) + Eşleştirilmiş Küme Permütasyon `p`-değeri.",
         "",
-        f"## 1. Ana Karşılaştırma Tablosu — `all_val` ({n_total:,} Kare, {n_seq} Video, 8 Sınıf)",
+        f"## 1. Ana Karşılaştırma Tablosu — `{all_slice_display}` ({n_total:,} Kare, {n_seq} Video, 8 Sınıf)",
         "",
         "| Model | mAP@0.5 | mAP@0.5:0.95 | moLRP-Score (↑) | μLRP@0.50 (↑) | VRU μLRP (↑) | person MR⁻² (↓) | FP@0.50 (↓) | BG@0.50 (↓) | AP_S |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -1819,7 +1861,7 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
         md_lines.append(
             f"| **{r['model']}** | {r['mAP50_all8']:.2f} | {r['mAP50_95_all8']:.2f} | "
             f"{r['moLRP_Score_all8']:.2f} | {r['uLRP_Score_050_all8']:.2f} | {r['VRU_uLRP_Score_050']:.2f} | "
-            f"{r['person_LAMR_pct']:.2f}% | {r['FP_050']:,} | {r['Lite050_BG']:,} | {r['AP50_S']:.2f} |"
+            f"{_fmt_pct(r['person_LAMR_pct'])} | {r['FP_050']:,} | {r['Lite050_BG']:,} | {r['AP50_S']:.2f} |"
         )
 
     md_lines += [
@@ -1833,7 +1875,7 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
         md_lines.append(
             f"| **{r['model']}** | {r['mAP50_all8']:.2f} | {r['mAP50_95_all8']:.2f} | "
             f"{r['moLRP_Score_all8']:.2f} | {r['uLRP_Score_050_all8']:.2f} | {r['VRU_uLRP_Score_050']:.2f} | "
-            f"{r['person_LAMR_pct']:.2f}% | {r['FP_050']:,} | {r['Lite050_BG']:,} |"
+            f"{_fmt_pct(r['person_LAMR_pct'])} | {r['FP_050']:,} | {r['Lite050_BG']:,} |"
         )
 
     # DR slice video distribution
@@ -2057,10 +2099,17 @@ def main() -> None:
             f"{len(set(id_to_block.values()))} time-blocks @ ~{args.block_size}f) | classes={class_names}"
         )
         if args.eval_split == "test":
-            assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8, (
-                f"Official video_thermal_test integrity check failed: expected 3749 frames and 8 videos, "
-                f"got {len(expected_ids)} frames and {len(set(id_to_seq.values()))} videos."
+            assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8 and n_empty_frames == 256, (
+                f"Official video_thermal_test integrity check failed: expected 3749 frames, 256 empty frames, "
+                f"and 8 videos; got {len(expected_ids)} frames, {n_empty_frames} empty frames, "
+                f"and {len(set(id_to_seq.values()))} videos."
             )
+        manifest_payload = "\n".join(
+            f"{int(s['image_id'])}\t{s.get('file_name', '')}"
+            for s in sorted(val_16_samples, key=lambda x: int(x["image_id"]))
+        ).encode("utf-8")
+        split_manifest_sha256 = hashlib.sha256(manifest_payload).hexdigest()
+        logger.log(f"Split manifest SHA256 ({resolved_split}): {split_manifest_sha256}")
 
         # DR stats & 7 slices (reuse local split dr_stats.csv or DEFAULT_DR_CSV only when exact IDs match)
         local_dr_csv = out_dir / f"dr_stats_{resolved_split}.csv"
@@ -2278,6 +2327,7 @@ def main() -> None:
                 "n_eval_frames": len(expected_ids),
                 "n_val_frames": len(expected_ids),
                 "n_empty_frames": n_empty_frames,
+            "split_manifest_sha256": split_manifest_sha256,
                 "n_sequences": len(set(id_to_seq.values())),
                 "n_time_blocks": len(set(id_to_block.values())),
                 "time_block_size": int(args.block_size),

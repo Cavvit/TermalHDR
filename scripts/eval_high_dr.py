@@ -722,8 +722,6 @@ def run_high_dr_eval(
                 alt = baseline_ckpt_dir / f"{v}_{tag}.pt"
                 if alt.exists():
                     ckpt_path = alt
-                elif tag == "last" and (baseline_ckpt_dir / f"{v}_best.pt").exists():
-                    ckpt_path = baseline_ckpt_dir / f"{v}_best.pt"
             if not ckpt_path.exists():
                 raise FileNotFoundError(
                     f"Checkpoint bulunamadı: {ckpt_path} (baseline_ckpt_dir={baseline_ckpt_dir})"

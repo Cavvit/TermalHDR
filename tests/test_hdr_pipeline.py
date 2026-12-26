@@ -912,4 +912,38 @@ def test_eval_literature_final_per_video_lovo_figures_and_official_strict_check(
         assert (out_eval / f"fig{i}.png").exists() and (out_eval / f"fig{i}.png").stat().st_size > 0
 
 
+def test_lamr_zero_gt_returns_none_and_paired_cluster_permutation_p_value() -> None:
+    import eval_literature_final
+
+    # 1) Zero person GT -> LAMR_pct must be None (undefined, not 0.0% perfect miss rate)
+    empty_gts = [{"boxes": np.zeros((0, 4), dtype=np.float32), "labels": np.zeros((0,), dtype=np.int64)}]
+    preds = [
+        {
+            "boxes": np.array([[10.0, 10.0, 40.0, 40.0]], dtype=np.float32),
+            "scores": np.array([0.85], dtype=np.float32),
+            "labels": np.array([1], dtype=np.int64),
+        }
+    ]
+    lamr_zero = eval_literature_final.compute_lamr_fppi(preds, empty_gts, [1], iou_threshold=0.50)
+    assert lamr_zero["LAMR_pct"] is None
+    assert lamr_zero["total_gt"] == 0
+    assert lamr_zero["status"] == "no_ground_truth"
+
+    # 2) Paired cluster permutation p-value with n=8 videos (exact 2^8 = 256 permutations)
+    # Every video has model A strictly better than model B -> exact two-sided p = 2/256 = 0.0078125 -> 0.0078
+    ca = np.array([[10, 1, 1, 0.2]] * 8, dtype=np.float64)
+    cb = np.array([[7, 4, 4, 0.5]] * 8, dtype=np.float64)
+    vids = [f"vid_{i}" for i in range(8)]
+    res = eval_literature_final.run_paired_bootstrap(ca, cb, n_boot=500, seed=42, cluster_ids=vids)
+    assert res["p_method"] == "exact_cluster_permutation"
+    assert res["d_uLRP_Score_050"]["p_value"] == pytest.approx(round(2.0 / 256.0, 4), abs=1e-4)
+    assert res["d_uLRP_Score_050"]["ci95_lo"] > 0.0
+
+    # Identical models -> exact p = 1.0
+    res_same = eval_literature_final.run_paired_bootstrap(ca, ca.copy(), n_boot=200, seed=42, cluster_ids=vids)
+    assert res_same["d_uLRP_Score_050"]["p_value"] == pytest.approx(1.0, abs=1e-4)
+    assert res_same["d_uLRP_Score_050"]["diff"] == pytest.approx(0.0, abs=1e-6)
+
+
+
 
