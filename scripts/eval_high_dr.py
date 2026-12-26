@@ -53,6 +53,21 @@ def _sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
+def _is_high_bit_tiff_header(path: Path) -> bool:
+    """Fast header-only TIFF bit-depth check (no pixel decompression needed)."""
+    import tifffile
+
+    try:
+        with tifffile.TiffFile(str(path)) as tf:
+            bps = tf.pages[0].bitspersample
+            if isinstance(bps, (tuple, list)):
+                return int(bps[0]) > 8
+            return int(bps) > 8
+    except Exception:
+        raw = read_raw_thermal(path, require_high_bit=False)
+        return float(raw.max()) > 255.0
+
+
 def _build_aligned_val_datasets(
     splits: Dict[str, Any],
     variants: Sequence[str],
@@ -62,6 +77,7 @@ def _build_aligned_val_datasets(
     split_mode: str = "frame",
     eval_split: str = "auto",
     skip_empty: bool = False,
+    only_high_bit: bool = False,
 ) -> Tuple[Dict[str, torch.utils.data.Dataset], Dict[str, List[dict]], List[str]]:
     """Replicate exact common-image_id validation/test split logic from scripts/train_compare.py."""
     unique_modes = list(dict.fromkeys(("16bit" if v == "hdr_irnet" else v) for v in variants))
@@ -110,6 +126,13 @@ def _build_aligned_val_datasets(
     common_ids = sorted(
         set.intersection(*({int(s["image_id"]) for s in ds.samples} for ds in full_by_mode.values()))
     )
+    if only_high_bit:
+        high_bit_ids = {
+            int(s["image_id"])
+            for s in full_by_mode["16bit"].samples
+            if _is_high_bit_tiff_header(Path(s["path"]))
+        }
+        common_ids = [iid for iid in common_ids if iid in high_bit_ids]
     if split_key in {"val", "test"}:
         val_ids = common_ids
     elif split_mode == "sequence":

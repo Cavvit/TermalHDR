@@ -1997,6 +1997,11 @@ def main() -> None:
     parser.add_argument("--sequence-bootstrap", action="store_true", help="Cluster paired bootstrap by video sequence")
     parser.add_argument("--block-size", type=int, default=125, help="Contiguous frame block size for time-blocked bootstrap")
     parser.add_argument("--skip-empty", action="store_true", help="Skip 0-GT frames (default False: evaluate all frames incl. empty)")
+    parser.add_argument(
+        "--only-high-bit",
+        action="store_true",
+        help="Filter split to verified >8-bit (14/16-bit) raw TIFFs via TIFF header (excludes FLIR uint8-contaminated test videos)",
+    )
     args = parser.parse_args()
 
     skip_empty = bool(args.skip_empty)
@@ -2087,6 +2092,7 @@ def main() -> None:
             split_mode=args.split_mode,
             eval_split=args.eval_split,
             skip_empty=skip_empty,
+            only_high_bit=bool(args.only_high_bit),
         )
         val_16_samples = val_samples_map.get("hdr_irnet") or val_samples_map["_16bit_ref"]
         id_to_seq = {int(s["image_id"]): extract_video_sequence_id(str(s.get("file_name", ""))) for s in val_16_samples}
@@ -2094,16 +2100,24 @@ def main() -> None:
         expected_ids = {int(s["image_id"]) for s in val_16_samples}
         n_empty_frames = sum(1 for s in val_16_samples if len(s.get("objects", [])) == 0)
         logger.log(
-            f"Eval split (arg={args.eval_split}, resolved={resolved_split}, skip_empty={skip_empty}) ready: "
+            f"Eval split (arg={args.eval_split}, resolved={resolved_split}, skip_empty={skip_empty}, "
+            f"only_high_bit={bool(args.only_high_bit)}) ready: "
             f"{len(expected_ids)} frames ({n_empty_frames} empty frames, {len(set(id_to_seq.values()))} sequences, "
             f"{len(set(id_to_block.values()))} time-blocks @ ~{args.block_size}f) | classes={class_names}"
         )
         if args.eval_split == "test":
-            assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8 and n_empty_frames == 256, (
-                f"Official video_thermal_test integrity check failed: expected 3749 frames, 256 empty frames, "
-                f"and 8 videos; got {len(expected_ids)} frames, {n_empty_frames} empty frames, "
-                f"and {len(set(id_to_seq.values()))} videos."
-            )
+            if args.only_high_bit:
+                assert len(expected_ids) == 2151 and len(set(id_to_seq.values())) == 6, (
+                    f"Official video_thermal_test (--only-high-bit) integrity check failed: "
+                    f"expected 2151 true 16-bit frames across 6 videos; "
+                    f"got {len(expected_ids)} frames and {len(set(id_to_seq.values()))} videos."
+                )
+            else:
+                assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8 and n_empty_frames == 256, (
+                    f"Official video_thermal_test integrity check failed: expected 3749 frames, 256 empty frames, "
+                    f"and 8 videos; got {len(expected_ids)} frames, {n_empty_frames} empty frames, "
+                    f"and {len(set(id_to_seq.values()))} videos."
+                )
         manifest_payload = "\n".join(
             f"{int(s['image_id'])}\t{s.get('file_name', '')}"
             for s in sorted(val_16_samples, key=lambda x: int(x["image_id"]))
@@ -2327,6 +2341,7 @@ def main() -> None:
                 "n_eval_frames": len(expected_ids),
                 "n_val_frames": len(expected_ids),
                 "n_empty_frames": n_empty_frames,
+            "only_high_bit": bool(args.only_high_bit),
             "split_manifest_sha256": split_manifest_sha256,
                 "n_sequences": len(set(id_to_seq.values())),
                 "n_time_blocks": len(set(id_to_block.values())),
