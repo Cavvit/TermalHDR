@@ -8,21 +8,21 @@
 
 ## YAPAY ZEKA DANIŞMAN / HAKEM İÇİN ÖZET BAĞLAM VE İNCELEME ODAKLARI
 
-1. **Önceki Denetimden Bu Sürüme Ne Değişti?**
-   - Önceki sürümde (`09_TermalHDR_AI_Tam_Inceleme_Paketi.md`) 3 yapay zeka hakem incelemesi sonucunda; yerel `images_thermal_train` üzerinden yapılan `seed=42` rastgele kare bölünmesinde **`117/117` video sekansı sızıntısı** olduğu, `best.pt` vs `Ep 50` checkpoint seçim asimetrisinin `uLRP@0.50` farkını şişirdiği ve kodda **5 teknik bug** (`metrics.py` `0.25` vs `0.50` LRP eşik karışması, `v6.0` ölü `31x31` yerel kontrast bloğu, yıkıcı `y_sharp` `[P0.5, P99.5]` son-germesi, sınıra dayanan parametreler ve `0.02 * 0.01` çift çarpılmış palet regülarizasyonu) bulunduğu doğrulanmıştı.
-   - Bu sürümde **5 teknik hatanın tamamı kodda düzeltilip regresyon testleriyle (`tests/test_hdr_pipeline.py`) doğrulandı** ve Teledyne FLIR resmi sunucusundan orijinal `images_thermal_val` (`1,125` ortak kare, `17` ayrık video) ile `video_thermal_test` (`3,749` kare, `8` ayrık video) indirildi (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`).
+1. **Önceki Denetimlerden Bu Sürüme Ne Değişti?**
+   - **1. Tur Denetim (`09_TermalHDR_AI_Tam_Inceleme_Paketi.md`):** Yerel `images_thermal_train` üzerinden yapılan `seed=42` rastgele kare bölünmesinde **`117/117` video sekansı sızıntısı** olduğu, `best.pt` vs `Ep 50` seçim asimetrisinin `uLRP@0.50` farkını şişirdiği ve kodda **5 teknik bug** (`metrics.py` `0.25` vs `0.50` LRP eşik karışması, `v6.0` ölü `31x31` yerel kontrast bloğu, yıkıcı `y_sharp` `[P0.5, P99.5]` son-germesi, sınıra dayanan parametreler ve `0.02 * 0.01` çift çarpılmış palet regülarizasyonu) doğrulanıp düzeltildi; resmi Teledyne FLIR `images_thermal_val` (`17` ayrık video) ve `video_thermal_test` (`3,749` kare, `8` ayrık video) indirildi (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`).
+   - **2. Tur Final Test Öncesi Denetim (Bu Güncelleme):** Bağımsız `video_thermal_test` koşulmadan önce değerlendirme motorunda tespit edilen tüm pürüzler kapatılıp yeni regresyon testleriyle (`tests/test_hdr_pipeline.py`) kilitlendi: **(a)** `total_gt == 0` sınıflarda `score >= fixed_conf` yanlış alarmların `micro_fp` ve `vru_fp`'ye eklenmesi, **(b)** tüm değerlendirme fonksiyonlarının (`compute_map_metrics`, `compute_lrp_metrics`, `compute_lamr_fppi`, `compute_coco_scale_ap`, `compute_tide_metrics`, `_per_frame_lrp_counts`) COCO standardı maskeli GT eşleştirmesinde (`ious_masked = np.where(matched, -1.0, ious)`) birleştirilmesi, **(c)** değerlendirmede `skip_empty=False` varsayılanı + `--eval-split test` için `3,749` kare (`3,493` dolu + `256` boş yol karesi) ve `8` video bütünlük doğrulaması + `split/ckpt_sha256/skip_empty` önbellek kilidi, **(d)** `per_video_summary.csv`, `leave-one-video-out` (LOVO), video-düzeyi `exact sign-flip`, DR dilimi video dağılımı ve `n=8` video-kümeli + `~125` kare zaman-bloklu bootstrap (`<2` kümede sessiz frame düşüşü engelli).
+   - **Omurga ve Metrik İsimlendirmesi Düzeltmesi:** Tüm modeller `detector.py` içinde `weights=None, weights_backbone="DEFAULT"` ile **ImageNet pretrained ResNet-50 backbone** (FPN/RPN/ROI Head sıfırdan; COCO pretrained değil) kullanır. Metrikler dürüst kapsamlarıyla **101-noktalı COCO-stili AP**, **LRP**, **TIDE-benzeri (FP-Suppression ΔAP)** ve **FLIR-uyarlı MR⁻² (ignore/reasonable alt kümesiz)** olarak adlandırılmıştır.
 
-2. **Yeni Sızıntısız Resmi `images_thermal_val` (`1,125` Kare, `17` Video) Üzerinde 50-Epoch Durumu:**
-   - **`8bit_jpg_1` (FLIR Kamera ISP, `0` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 61.80%` (Ep 21), Best `mAP@.5:.95 = 37.13%` (Ep 26), Best `moLRP = 31.10` (Ep 38), Best `uLRP@0.50 = 38.61` (Ep 46), Ep 50 `mAP@0.5 = 59.09% / F1 = 58.25% / uLRP@0.50 = 38.56`.
-   - **`8bit_minmax_1` (16→8 Doğrusal Min-Max, `0` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 62.42%` (Ep 20), Best `mAP@.5:.95 = 36.46%` (Ep 20), Best `moLRP = 31.41` (Ep 34), Best `uLRP@0.50 = 38.34` (Ep 47), Ep 50 `mAP@0.5 = 59.44% / F1 = 59.21% / uLRP@0.50 = 38.27`.
-   - **`v6_1` (`LearnableYChromaHDRv61`, `29` ön-katman param — 50/50 Tamamlandı, LİDER):** Best **`mAP@0.5 = 63.07%`** (Ep 20), Best **`mAP@.5:.95 = 38.36%`** (Ep 32), Best **`moLRP = 32.12`** (Ep 26), Best **`uLRP@0.50 = 39.21` / `VRU uLRP = 37.12`** (Ep 42), Ep 50 **`mAP@0.5 = 60.53% / F1 = 60.97% / moLRP = 31.43 / uLRP@0.50 = 38.91 / VRU uLRP = 36.85`**. *(Simetrik 5 seçim kuralının tamamında her iki 8-bit baseline'ı geçmektedir.)*
-   - **`v5_2_2_1` (`LearnableHDRLayer` 8-bant + `SpatialHDRUNet`, `27,725` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 61.86%` (Ep 18), Best `mAP@.5:.95 = 37.04%` (Ep 35), Best `moLRP = 30.95` (Ep 35), Best `uLRP@0.50 = 39.03 / VRU = 37.24 / FP = 3,201` (Ep 45), Ep 50 `mAP@0.5 = 58.34% / F1 = 57.48% / uLRP@0.50 = 38.84 / FP = 3,225`. *(Not: En düşük FP, en yüksek `person` F1=`71.57%` ve Ana-6 `mAP@.5:.95`=`38.35%` vermesine karşın genel metriklerde ~950x hafif `v6_1` tüm 5 seçim kuralında öndedir.)*
-   - **`video_thermal_test` (`3,749` kare, `8` video):** Eğitimde ve hiperparametre seçiminde hiç dokunulmadı; 4 temiz modelin tamamı 50/50 bitti, tek seferlik final sınavına hazır.
+2. **Yeni Sızıntısız Resmi `images_thermal_val` (`17` Video; Eğitim İçi `1,125` Dolu Kare, Tam Set `1,144` Kare) Üzerinde 50-Epoch Durumu:**
+   - **`8bit_jpg_1` (FLIR Kamera ISP, `0` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 61.80%` (Ep 21), Best `moLRP = 31.10` (Ep 38, `uLRP@0.50 = 38.52`, `FP = 3,674`), Best `uLRP@0.50 = 38.61` (Ep 46), Ep 50 `mAP@0.5 = 59.09% / 35.45% / F1 = 58.25% / uLRP@0.50 = 38.56`, **Ep 41–50 ort: `59.01% / 35.63%`**.
+   - **`8bit_minmax_1` (16→8 Doğrusal Min-Max, `0` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 62.42%` (Ep 20), Best `moLRP = 31.41` (Ep 34), Best `uLRP@0.50 = 38.34` (Ep 47), Ep 50 `mAP@0.5 = 59.44% / 35.22% / F1 = 59.21% / uLRP@0.50 = 38.27`, **Ep 41–50 ort: `59.73% / 35.47%`**.
+   - **`v6_1` (`LearnableYChromaHDRv61`, `29` nominal / `~8–11` aktif iç param — 50/50 Tamamlandı, `17/20` HÜCREDE LİDER):** Best **`mAP@0.5 = 63.07%`** *(L4 Ep 20 CSV: `63.06% / 36.96%`, A100 yeniden-değerlendirme: `63.07% / 36.99%`)*, Best **`moLRP = 32.12`** (Ep 26; soğuma öncesi erken epoch olduğundan `uLRP@0.50 = 37.07` ve `FP = 4,835` ile bu 2 hücrede 4. sırada), Best **`uLRP@0.50 = 39.21` / `VRU uLRP = 37.12`** (Ep 42, `4/4` lider), Ep 50 **`60.53% / 36.88% / F1 = 60.97% / moLRP = 31.43 / uLRP@0.50 = 38.91 / VRU = 36.85`** (`4/4` lider), **Ep 41–50 son 10-epoch ortalaması: `60.73% / 37.00%`** *(Not: Ep 32 `38.36% mAP@.5:.95` yalnızca CSV log zirvesidir, ayrı `*_best_map95.pt` yoktur; kararlılık kanıtı Ep 41–50 ortalamasıdır)*.
+   - **`v5_2_2_1` (`LearnableHDRLayer` 8-bant + `SpatialHDRUNet`, `27,725` ön-katman param — 50/50 Tamamlandı):** Best `mAP@0.5 = 61.86%` (Ep 18, `FP = 5,149`), Best `moLRP = 30.95` (Ep 35), Best `uLRP@0.50 = 39.03 / VRU = 37.24 / FP = 3,201` (Ep 45), Ep 50 `58.34% / 35.91% / F1 = 57.48% / uLRP@0.50 = 38.84 / FP = 3,225`, **Ep 41–50 ort: `58.91% / 36.11%`**. *(Dürüst yorum: Ep 18'deki `person F1 = 71.57%` / Ana-6 `38.35%` ile Ep 45/50'deki düşük `FP` farklı checkpoint'lerden gelmektedir; `0.12–0.26` puanlık farklar gürültü bandındadır ve düşük FP daha düşük Recall `59.97%` vs `62.32%` pahasına oluşmaktadır.)*
+   - **`video_thermal_test` (`3,749` kare, `8` video):** Eğitimde ve hiperparametre seçiminde hiç dokunulmadı; ön-kayıtlı **birincil `last.pt` (Ep 50) + ikincil eşiksiz `best_molrp.pt`** protokolüyle tek seferlik final sınavına hazır.
 
-3. **Danışmak İstediğimiz Başlıca Teknik Noktalar:**
-   - **Kod & Matematik Denetimi:** `LearnableYChromaHDRv61` (`src/termalhdr/models/hdr_layer.py`), `metrics.py`, `train_compare.py`, `eval_high_dr.py` ve `eval_literature_final.py` içinde gözden kaçan herhangi bir matematiksel, istatistiksel veya metodolojik kusur kaldı mı?
-   - **`v6.1` Öğrenilen Parametrelerin Yorumu:** `detail_gain=0.3316`, `gamma=0.4232`, `highlight_gain=0.0519`, `chroma_high=0.9463`, `palette_max_delta=0.0042` iç optimuma yakınsarken; `span_floor_dn≈2474/2500`, `dr_gate_tau_dn≈153/150` ve `chroma_narrow≈0.261/0.25` sınır bölgelerine yöneldi. Bunun fiziksel/mimari anlamı rapor ve savunmada nasıl yorumlanmalı?
-   - **Final `video_thermal_test` (`3,749` kare, `8` video) Protokolü:** `Ep 20` (`mAP@0.5` zirvesi) vs `Ep 26–38` (`best_molrp.pt`, eşiksiz) vs `Ep 50` (`last.pt`, kalibre güven skoru) ayrımı göz önüne alındığında, `video_thermal_test`'e girmeden önce ön-kayıtlı (pre-registered) tek ana seçim kuralı olarak `best_molrp.pt` + `last.pt` ikilisini raporlamak en sağlam akademik protokol müdür?
+3. **Kısıtlar, Fiziksel Analiz ve Final Test Protokolü Özeti:**
+   - **`v6.1` Kısıtlar & Fiziksel Analiz:** Ep 50'de `palette_max_delta = 0.0035` (`<1` 8-bit gri seviye; Soft-Ironbow paleti başlangıç eğrisine kenetli) ve 3 skaler parametre sınırda (`span_floor_dn = 2486.7/2500`, `dr_gate_tau_dn = 150.9/150`, `chroma_narrow = 0.2572/0.25`) olduğundan kazanım pratikte **~8–11 aktif iç serbestlik derecesinden** (`gamma`, `detail_gain`, `noise_floor_ratio`, `dde_weights`, `highlight_gain`, `chroma_high`, `dr_gate_alpha`) gelmektedir; `DN` birimli eşikler sensör kazanç ölçeğine bağımlıdır.
+   - **Donmuş Final `video_thermal_test` (`3,749` kare, `8` video) Protokolü:** Birincil kıyas `last.pt` (Ep 50), ikincil eşiksiz kıyas `best_molrp.pt` (`best.pt` koşulmaz); `skip_empty=False`, checkpoint `SHA256`, `per_video_summary.csv`, `leave-one-video-out` (LOVO), video-düzeyi `exact sign-flip` ve `n=8` video-kümeli + `~125` kare zaman-bloklu bootstrap raporlanır.
 
 ---
 
@@ -30,7 +30,7 @@
 
 # TermalHDR (HDR-IRNet)
 
-14/16-bit ham LWIR termal görüntülerden (**Teledyne FLIR ADAS v2**), kapalı-kutu kamera ISP'sine (`8bit_jpg`) veya sabit doğrusal sıkıştırmaya (`8bit_minmax`) ihtiyaç duymadan, uçtan-uca öğrenilebilir hafif HDR ön-katmanlarıyla (**`v6.1 Y-ChromaFast` — `29` parametre** ve **`v5.2.2.1 SpatialHDRUNet` — `27.7K` parametre**) doğrudan nesne tespiti (`Faster R-CNN ResNet-50 FPN v2`) yapan açık kaynaklı araştırma deposu.
+14/16-bit ham LWIR termal görüntülerden (**Teledyne FLIR ADAS v2**), kapalı-kutu kamera ISP'sine (`8bit_jpg`) veya sabit doğrusal sıkıştırmaya (`8bit_minmax`) ihtiyaç duymadan, uçtan-uca öğrenilebilir hafif HDR ön-katmanlarıyla (**`v6.1 Y-ChromaFast` — `29` parametre** ve **`v5.2.2.1 SpatialHDRUNet` — `27.7K` parametre**) doğrudan nesne tespiti (`Faster R-CNN ResNet-50 FPN v2`, **ImageNet pretrained ResNet-50 omurgası**, FPN/RPN/ROI sıfırdan) yapan açık kaynaklı araştırma deposu.
 
 Bu depo; **tam kaynak kodunu**, **tüm YAML konfigürasyonlarını**, **Colab A100/L4 eğitim defterlerini**, **Faz 1 metodolojik denetimini (`fair_ep50_and_split_audit.md`)**, **kapatılan 5 teknik hatanın regresyon testlerini** ve **Faz 2 resmi sızıntısız FLIR ADAS v2 (`%0` video sızıntısı) 50-epoch eğitim sonuçlarını** eksiksiz ve şeffaf biçimde sunar.
 
@@ -52,9 +52,10 @@ Projede bilimsel dürüstlük gereği iki fazlı geliştirme geçmişinin tamam�
 
 ## 1. Faz 2: Resmi Sızıntısız FLIR ADAS v2 (`%0` Video Sızıntısı) Sonuçları
 
-- **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) kare, **`133` video**
-- **Doğrulama Kümesi (`images_thermal_val`):** `1,125` ortak kare (`16,524` GT kutu, 8 sınıf), **`17` video** (`train ∩ val = 0`)
-- **Bağımsız Final Test (`video_thermal_test`):** `3,749` kare, **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — 4 temiz model tamamlandı, tek seferlik final değerlendirmeye hazır)
+- **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) dolu kare (`10,742` toplam COCO karesi), **`133` video**
+- **Doğrulama Kümesi (`images_thermal_val`):** Eğitim içi epoch takibinde `1,125` dolu ortak kare (`16,524` GT kutu, 8 sınıf); tam değerlendirmede (`skip_empty=False`) `1,144` ortak kare (`19` boş kare dahil), **`17` video** (`train ∩ val = 0`)
+- **Bağımsız Final Test (`video_thermal_test`):** `3,749` ortak kare (`3,493` dolu + `256` boş yol karesi, `skip_empty=False`), **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — 4 temiz model tamamlandı, ön-kayıtlı `last.pt` + `best_molrp.pt` protokolüyle tek seferlik final değerlendirmeye hazır)
+- **Ortak Dedektör ve Omurga:** `Faster R-CNN ResNet-50 FPN v2` (`weights=None, weights_backbone="DEFAULT"` → **ImageNet pretrained ResNet-50 backbone**; FPN, RPN ve ROI Head katmanları sıfırdan eğitilmiştir, COCO pretrained değildir)
 - **Hedef Sınıflar (8):** `person`, `bike`, `car`, `motor`, `bus`, `truck`, `light`, `sign` *(Ana 6 sınıf: `light`, `sign` hariç; VRU: `person`, `bike`, `motor`)*
 
 ### 1.1. Simetrik Checkpoint Seçim Kurallarına Göre 50-Epoch Karşılaştırma (`images_thermal_val`)
@@ -63,14 +64,14 @@ Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_cl
 
 | Simetrik Seçim Kuralı | Model | Ön-Katman Param | Ep | `mAP@0.5` (%) | `mAP@.5:.95` (%) | `Macro F1` (%) | `moLRP` (↑) | `uLRP@0.50` (↑) | `VRU uLRP` (↑) | `FP@0.50` (↓) |
 | :--- | :--- | ---: | :-: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
-| **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
+| **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | **30.92** | 36.81 | 34.23 | **4,728** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 18 | 61.86 | 36.88 | 52.42 | 30.17 | 36.21 | **34.87** | 5,149 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
-| **Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07**¹ | **36.99**¹ | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
+| **Best `mAP@.5:.95`** *(log satırı; ayrı `.pt` yok)*² | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | **56.97** | 30.95 | **38.00** | **36.10** | **4,148** |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36** | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36**² | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
 | **Best `moLRP`** (`*_best_molrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | 56.97 | 30.95 | 38.00 | 36.10 | 4,148 |
@@ -83,8 +84,15 @@ Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_cl
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | 3,358 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 50 | 58.34 | 35.91 | 57.48 | 30.66 | 38.84 | 36.82 | **3,225** |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
+| **Ep 41–50 Ortalaması** *(10-epoch kararlılık)* | `8bit_jpg_1` *(FLIR ISP)* | `0` | 41–50 | 59.01 | 35.63 | 58.33 | 30.53 | 38.46 | 36.63 | 3,478 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 41–50 | 59.73 | 35.47 | 58.84 | 30.65 | 38.07 | 35.70 | 3,514 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 41–50 | 58.91 | 36.11 | 57.68 | 30.63 | 38.78 | 36.87 | **3,365** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 41–50 | **60.73** | **37.00** | **60.56** | **31.39** | **38.86** | 36.79 | 3,522 |
 
-> **4-Model Özeti:** 4 modelin tamamı (`8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1`, `v6_1`) 50 epoch tamamlandı (tam loglar: [`results/official_val_50ep/`](results/official_val_50ep/)). **29 parametreli `v6_1`**, `~950×` daha büyük `v5_2_2_1` (`27,725` param) dahil tüm rakiplerini **5/5 seçim kuralında** genel `mAP@0.5`, `mAP@.5:.95`, `moLRP` ve `uLRP@0.50` açısından geride bırakmıştır; `v5_2_2_1` ise en düşük `FP@0.50` (`3,201 / 3,225`), en yüksek `person` F1 (`71.57%`) ve `Best uLRP@0.50` VRU (`37.24`) değerleriyle düşük yanlış-alarm odaklı alternatif profil sunmaktadır. Sıradaki adım 4 modelin tamamının `video_thermal_test` (`3,749` kare, `8` video) üzerinde tek seferlik final değerlendirmesidir.
+> *¹ `L4 ↔ A100` Yuvarlama Dipnotu:* `v6_1` eğitimi Ep 1–38 arasında Colab L4 (`epoch_metrics_v6_1.csv` Ep 20 anlık ölçümü: `63.06% / 36.96%`, `FP=4,790`), Ep 39–50 devamı (`--resume`) ve eğitim sonu `hdr_irnet_best.pt` yeniden-değerlendirmesi Colab A100 (`63.07% / 36.99%`, `FP=4,793`) üzerinde koşulduğundan FP16/TF32 kaynaklı `0.01` puanlık fark şeffafça belirtilmiştir.  
+> *² Ep 32 Tek-Epoch Notu:* Eğitim sırasında ayrı `*_best_map95.pt` kaydedilmemektedir (`Best mAP@.5:.95` satırı CSV log zirvesidir ve Ep 31→32→33'te `37.41 → 38.36 → 37.40` tek-epoch sıçramasıdır). Tek-epoch gürültüsünden arındırılmış asıl kararlılık kanıtı **Ep 41–50 son 10-epoch ortalamasıdır** (`v6_1`: **`60.73% / 37.00%`** vs rakipler `58.91–59.73% / 35.47–36.11%`).
+
+> **4-Model Dürüst Özeti:** 5 seçim kuralı × 4 çekirdek metriğin (`mAP@0.5`, `mAP@.5:.95`, `moLRP`, `uLRP@0.50`) **`17/20` hücresinde** **29 parametreli `v6_1`** liderdir (`Ep 50` ve `Best uLRP@0.50` kurallarında **`4/4`** tam liderlik; `Best moLRP` kuralında ise Ep 26 henüz CosineLR soğuma fazı öncesinde seçildiğinden eşiksiz metriklerde 1. iken sabit eşikli `uLRP@0.50 = 37.07` ve `FP@0.50 = 4,835` hücrelerinde 4. sıradadır). `27,725` parametreli `v5_2_2_1` modelinin düşük Ep 45/50 `FP@0.50` (`3,201 / 3,225`) değerleri daha düşük Recall (`59.97%` vs `v6_1` `62.32%`) ve daha düşük `mAP@0.5` (`58.34%` vs `60.53%`) pahasına gelmekte; `person` F1 (`71.57%` vs `71.31%`) veya Ana-6 `mAP@.5:.95` (`38.35%` vs `38.23%`) gibi `0.12–0.26` puanlık farklar ise yüksek yanlış alarmlı (`FP=5,149`) erken `best.pt` (Ep 18) kontrol noktasından geldiğinden doğrulama gürültü bandındadır. `v6_1`'de `palette_max_delta = 0.0035` (<1 gri seviye) ve 3 sınır parametresi (`span_floor_dn`, `dr_gate_tau_dn`, `chroma_narrow`) dikkate alındığında kazanım pratikte **~8–11 aktif iç fiziksel parametreden** gelmektedir. Sıradaki adım 4 modelin `video_thermal_test` (`3,749` kare, `8` video) üzerinde ön-kayıtlı **`last.pt` (birincil) + `best_molrp.pt` (ikincil eşiksiz)** protokolüyle tek seferlik final değerlendirmesidir.
 
 ### 1.2. `v6.1 Y-ChromaFast` Resmi Val Diagnostik Çıktısı (`29` Öğrenilen Parametre)
 ![v6.1 Official Diagnostics](results/official_val_50ep/v61_official_diagnostics.png)
@@ -106,17 +114,17 @@ TermalHDR/
 │   │   ├── hdr_layer.py                            # LearnableHDRLayer (v4/v5), LearnableYChromaHDR (v6.0) & LearnableYChromaHDRv61 (v6.1, 29p)
 │   │   └── detector.py                             # Baseline8BitDetector & HDRIRNetDetector (Faster R-CNN R50 FPN v2 / YOLO)
 │   └── eval/
-│       └── metrics.py                              # COCO mAP, LRP (moLRP & uLRP@0.50 ayrık eşik düzeltmeli), Confusion Matrix, Grad Check
+│       └── metrics.py                              # 101-noktalı COCO-stili AP (maskeli GT), LRP (moLRP & uLRP@0.50), Confusion Matrix
 ├── scripts/
-│   ├── train_compare.py                            # Resmi val + sequence-disjoint split, best_molrp.pt, atomik --resume, eğitim motoru
-│   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (--eval-split val|test, best_molrp)
-│   ├── eval_literature_final.py                    # COCO, LRP, TIDE, Caltech/KAIST MR⁻², Sequence-Clustered Paired Bootstrap
+│   ├── train_compare.py                            # Resmi val + sequence-disjoint split, split_manifest.json, best_molrp.pt, --resume
+│   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (skip_empty=False, SHA256 cache)
+│   ├── eval_literature_final.py                    # COCO-stili AP, LRP, TIDE-benzeri ΔAP, FLIR-uyarlı MR⁻², 8-Video LOVO & Blok/Video Bootstrap
 │   ├── generate_visual_gallery.py                  # Nitel görsel galeri ve palet/S-eğrisi üreteci
 │   ├── preview_dr_bypass_rgb.py                    # Y-Chroma / Soft-Ironbow görsel ön-doğrulama
 │   └── hdr_inspector_app.py / .html                # TermalHDR Live Studio (interaktif 16-bit inceleyici)
 ├── configs/
-│   ├── v61_ychroma_resnet50.yaml                   # Güncel Faz 2 lideri: v6.1 Y-ChromaFast (29 param, 50 ep)
-│   ├── v522_resnet50.yaml                          # Güncel Faz 2 çok-bantlı/uzamsal: v5.2.2.1 SpatialHDRUNet (27.7K param, COCO pretrained)
+│   ├── v61_ychroma_resnet50.yaml                   # Güncel Faz 2 lideri: v6.1 Y-ChromaFast (29 param, ImageNet pretrained R50)
+│   ├── v522_resnet50.yaml                          # Güncel Faz 2 çok-bantlı/uzamsal: v5.2.2.1 SpatialHDRUNet (27.7K param, ImageNet pretrained R50)
 │   └── v4*.yaml .. v60_ychroma_resnet50.yaml       # Faz 1 tarihsel deney konfigürasyonları
 ├── notebooks/
 │   ├── TermalHDR_Colab_v61_CleanOfficial_A100.ipynb # Faz 2 resmi sızıntısız 4-model × 50-epoch Colab defteri
@@ -168,14 +176,27 @@ python scripts/train_compare.py \
   --variants hdr_irnet --epochs 50 --batch-size 8 --eval-every-epoch --resume \
   --out outputs/run_v6_1_official_50ep
 
-# 3) Faz 2: Resmi val veya bağımsız video_thermal_test üzerinde 7-dilim + TIDE + MR^-2 + Sequence Bootstrap
+# 3) Faz 2: Resmi val (1,144 kare, 17 video) veya bağımsız video_thermal_test (3,749 kare, 8 video) değerlendirmesi
+# Not: --drive-out argümanı model klasörlerini (baselines_1_official_50ep/, run_v6_1_official_50ep/, run_v5_2_2_1_clean_50ep/)
+# barındıran üst dizini göstermelidir (Colab Google Drive'da: --drive-out "/content/drive/MyDrive/TermalHDR_Colab_Outputs").
+# Eğitimde üretilen split_manifest.json ile train ∩ val = 0, train ∩ test = 0, val ∩ test = 0 ve checkpoint SHA256 doğrulanır.
 python scripts/eval_literature_final.py \
   --data-root data/FLIR_ADAS_v2 \
   --drive-out outputs \
   --registry official \
   --eval-split val \
   --sequence-bootstrap \
-  --out-dir results/official_literature_eval
+  --out-dir results/official_literature_eval_val
+
+# 4) Ön-kayıtlı tek seferlik bağımsız final sınavı (video_thermal_test: 3,749 kare, 8 video; birincil last.pt + ikincil best_molrp.pt)
+python scripts/eval_literature_final.py \
+  --data-root data/FLIR_ADAS_v2 \
+  --drive-out "/content/drive/MyDrive/TermalHDR_Colab_Outputs" \
+  --registry official \
+  --models 8bit_jpg_1_ep50,8bit_minmax_1_ep50,v5_2_2_1_ep50,v6_1_ep50,8bit_jpg_1_molrp,8bit_minmax_1_molrp,v5_2_2_1_molrp,v6_1_molrp \
+  --eval-split test \
+  --sequence-bootstrap \
+  --out-dir results/official_literature_eval_test
 ```
 
 ---
@@ -198,8 +219,9 @@ Resmi `images_thermal_val` indirilmeden önce `images_thermal_train` içi rastge
 # TermalHDR — Faz 2: Resmi Sızıntısız FLIR ADAS v2 (`%0` Video Sızıntısı) 50-Epoch Sonuçları ve Kod Denetimi
 
 **Güncelleme:** `2026-12-26`  
-**Veri Bölünmesi:** Resmi Teledyne FLIR ADAS v2 (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`)  
-**Ortak Dedektör:** `Faster R-CNN ResNet-50 FPN v2` (`trainable_backbone_layers=5`, `640×800`, `batch_size=8`, `CosineAnnealingLR`, `warmup=2 ep`, `50 epoch`, `AMP`, `lr_detector=2e-4`)
+**Veri Bölünmesi:** Resmi Teledyne FLIR ADAS v2 (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0` — `split_manifest.json` ile kayıtlı)  
+**Ortak Dedektör:** `Faster R-CNN ResNet-50 FPN v2` (`weights=None, weights_backbone="DEFAULT"` → **ImageNet pretrained ResNet-50 backbone**, FPN/RPN/ROI Head sıfırdan; `trainable_backbone_layers=5`, `640×800`, `batch_size=8`, `CosineAnnealingLR`, `warmup=2 ep`, `50 epoch`, `AMP`, `lr_detector=2e-4`)  
+**Metrik Tanımları:** **101-noktalı COCO-stili AP** (`pycocotools` uyumlu maskeli GT eşleştirmeli), **LRP** (Oksuz et al., TPAMI 2021), **TIDE-benzeri (FP-Suppression ΔAP)** ve **FLIR-uyarlı MR⁻²** (`[10⁻², 10⁰]` FPPI, FLIR'de occlusion/ignore alt kümesi bulunmadığından tüm GT kutuları üzerinden).
 
 ---
 
@@ -207,11 +229,11 @@ Resmi `images_thermal_val` indirilmeden önce `images_thermal_train` içi rastge
 
 Faz 1 denetiminde (`results/fair_ep50_and_split_audit.md`) `images_thermal_train` üzerindeki rastgele kare bölünmesinin (`seed=42`) `117/117` video sekansı çakışması yarattığı ve `mAP@0.5` skorlarını `~77.7%` bandına şişirdiği tespit edildikten sonra, resmi Teledyne FLIR ADAS v2 doğrulama ve test setleri CRC32 doğrulamasıyla indirilerek tüm deneyler sıfırdan kurulmuştur:
 
-| Bölünme | Resmi FLIR Klasörü | Toplam COCO Karesi | Ortak `16bit ∩ 8bit_jpg` (Dolu GT) | Video Sekansı | Sekans Çakışması | Rolü |
+| Bölünme | Resmi FLIR Klasörü | Toplam COCO Karesi (`skip_empty=False`) | Dolu GT Karesi (`skip_empty=True`) | Video Sekansı | Sekans Çakışması | Rolü |
 | :--- | :--- | ---: | ---: | ---: | :---: | :--- |
 | **Train** | `images_thermal_train` | `10,742` | **`9,767`** | **`133`** | `0` | Model eğitimi |
-| **Val** | `images_thermal_val` | `1,144` | **`1,125`** (`16,524` GT kutu) | **`17`** | `train ∩ val = 0` | Epoch takibi ve model seçimi |
-| **Test** | `video_thermal_test` | `3,749` | **`3,749`** | **`8`** | `train ∩ test = 0`, `val ∩ test = 0` | Eğitimde hiç dokunulmayan final sınavı |
+| **Val** | `images_thermal_val` | **`1,144`** (`19` boş kare) | **`1,125`** (`16,524` GT kutu) | **`17`** | `train ∩ val = 0` | Epoch takibi (`1,125`) & tam doğrulama (`1,144`) |
+| **Test** | `video_thermal_test` | **`3,749`** (`256` boş yol karesi) | `3,493` | **`8`** | `train ∩ test = 0`, `val ∩ test = 0` | Eğitimde hiç dokunulmayan final sınavı (`skip_empty=False` zorunlu) |
 
 > **Literatür Bağlamı:** Resmi sızıntısız çok-sınıflı FLIR ADAS v2 (yalnızca termal) literatüründe standart YOLOv8/v11 tabanları `~57.5–58.0%`, Faster R-CNN R50 (`8bit_jpg`) `~60–61.8%`, özel çok-ölçekli SOTA mimariler (`Fs2PA`, 2026) `~64.0–68.3% mAP@0.5` bandındadır. *(Eski 3-sınıflı `FLIR-aligned` `~75–79.6%` çalışmaları yalnızca `person/car/bike` kullandığından 8-sınıflı resmi v2 ile doğrudan kıyaslanamaz.)*
 
@@ -246,14 +268,14 @@ Aşağıdaki tabloda **tamamlanan 4 modelin tamamı** (`8bit_jpg_1`, `8bit_minma
 
 | Seçim Kuralı | Model | Ön-Katman Param | Seçilen Ep | `mAP@0.5` (%) | `mAP@.5:.95` (%) | `Macro F1@0.25` (%) | `moLRP` (↑) | `uLRP@0.50` (↑) | `VRU uLRP@0.50` (↑) | `FP@0.50` (↓) |
 | :--- | :--- | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
-| **1) Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
+| **1) Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 21 | 61.80 | 36.74 | 53.42 | **30.92** | 36.81 | 34.23 | **4,728** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 18 | 61.86 | 36.88 | 52.42 | 30.17 | 36.21 | **34.87** | 5,149 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
-| **2) Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 20 | **63.07**¹ | **36.99**¹ | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
+| **2) Best `mAP@.5:.95`** *(log satırı; `.pt` yok)*² | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 35 | 60.61 | 37.04 | **56.97** | 30.95 | **38.00** | **36.10** | **4,148** |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 32 | **62.77** | **38.36** | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 32 | **62.77** | **38.36**² | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
 | **3) Best `moLRP`** (`*_best_molrp.pt`, eşiksiz) | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 35 | 60.61 | 37.04 | 56.97 | 30.95 | 38.00 | 36.10 | 4,148 |
@@ -266,16 +288,21 @@ Aşağıdaki tabloda **tamamlanan 4 modelin tamamı** (`8bit_jpg_1`, `8bit_minma
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | 3,358 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 50 | 58.34 | 35.91 | 57.48 | 30.66 | 38.84 | 36.82 | **3,225** |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
+| **6) Ep 41–50 Ortalaması** *(10-epoch kararlılık)* | `8bit_jpg_1` *(FLIR ISP)* | `0` | Ep 41–50 | 59.01 | 35.63 | 58.33 | 30.53 | 38.46 | 36.63 | 3,478 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | Ep 41–50 | 59.73 | 35.47 | 58.84 | 30.65 | 38.07 | 35.70 | 3,514 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | Ep 41–50 | 58.91 | 36.11 | 57.68 | 30.63 | 38.78 | 36.87 | **3,365** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | Ep 41–50 | **60.73** | **37.00** | **60.56** | **31.39** | **38.86** | 36.79 | 3,522 |
+
+> *¹ `L4 ↔ A100` Yuvarlama Dipnotu:* `v6_1` eğitimi Ep 1–38 arasında Colab L4 GPU'da (`epoch_metrics_v6_1.csv` Ep 20 satırı: `63.06% / 36.96% / F1=53.46% / moLRP=30.59 / FP=4,790`), Ep 39–50 devamı (`--resume`) ve eğitim sonu `hdr_irnet_best.pt` tam yeniden-değerlendirmesi Colab A100 GPU'da (`63.07% / 36.99% / F1=53.43% / moLRP=30.62 / FP=4,793`) koşulduğundan FP16/TF32 donanım yuvarlamasından kaynaklanan `0.01` puanlık fark şeffafça dipnotlanmıştır.  
+> *² Ep 32 Kayıtsız Zirve Notu:* Eğitim motoru `*_best.pt`, `*_best_molrp.pt`, `*_best_lrp.pt` ve `*_last.pt` ağırlıklarını kaydetmekte, ayrı bir `*_best_map95.pt` kaydetmemektedir. `v6_1` Ep 32'deki `38.36% mAP@.5:.95` değeri tek-epoch sıçramasıdır (`Ep 31: 37.41% → Ep 32: 38.36% → Ep 33: 37.40%`); bu nedenle birincil kararlılık göstergesi olarak **Ep 41–50 son 10-epoch ortalaması (`60.73% / 37.00%` vs rakipler `58.91–59.73% / 35.47–36.11%`)** esas alınmalıdır.
 
 **Temel Gözlemler:**
-- **5/5 Seçim Kuralında Tutarlı Genel Liderlik (`v6_1`):** Yalnızca **`29`** öğrenilebilir ön-katman parametresine sahip `v6_1` (kapalı-kutu kamera ISP'sine ihtiyaç duymadan doğrudan 14/16-bit TIFF verisinden), `8bit_jpg_1` kamera ISP tabanını ve `~950×` daha büyük `v5_2_2_1` (`27,725` param) modelini;
-  - En yüksek `mAP@0.5` seçiminde `8bit_jpg_1`'e karşı **`+1.27`**, `v5_2_2_1`'e karşı **`+1.21` puan** (`63.07%` vs `61.80% / 61.86%`),
-  - En yüksek `mAP@.5:.95` seçiminde `8bit_jpg_1`'e karşı **`+1.23`**, `v5_2_2_1`'e karşı **`+1.32`**, `8bit_minmax_1`'e karşı **`+1.90` puan** (`38.36%`),
-  - Eşikten bağımsız en yüksek `moLRP` seçiminde `8bit_jpg_1`'e karşı **`+1.02`**, `v5_2_2_1`'e karşı **`+1.17` puan** (`32.12`),
-  - En yüksek `uLRP@0.50` seçiminde **`39.21`** ile tüm rakiplerinin önünde,
-  - Birebir simetrik `Ep 50 vs Ep 50` sonunda `8bit_jpg_1`'e karşı **`+1.44 mAP@0.5`**, **`+1.43 mAP@.5:.95`**, **`+2.72 Macro F1`**, **`+1.00 moLRP`**; `v5_2_2_1`'e karşı **`+2.19 mAP@0.5`** ve **`+3.49 Macro F1`** geride bırakmaktadır.
-- **Parametre Verimliliği vs Aşırı Uyum (`v6_1` 29p vs `v5_2_2_1` 27.7Kp):** `v5_2_2_1` en düşük eğitim kaybına (`Ep 50 loss = 0.2917`) ulaşmasına rağmen Ep 50 doğrulama `mAP@0.5` skorunda (`58.34%`) en düşük seviyeye gerilemiştir. Buna karşılık `v5_2_2_1` düşük yanlış alarm (`FP@0.50 = 3,201 / 3,225`), yüksek `person` F1 (`71.57%`) ve `Best uLRP@0.50` VRU (`37.24`) noktalarında güçlü bir niş profil sergilemektedir. Sızıntısız resmi bölünmede **29 parametreli fizik-tabanlı `v6_1`**, `SpatialHDRUNet`'li `27.7K` parametreli `v5_2_2_1`'den daha güçlü genelleme ve `~2.6×` daha hızlı ön-katman gecikmesi (`5.73 ms` vs `15.23 ms`) sunmaktadır.
-- **Eğitim Dinamiği (Erken `mAP` Zirvesi vs Geç Güven Kalibrasyonu):** Sızıntısız 17-videoluk doğrulama setinde 4 modelin tamamında sıralama tabanlı `mAP@0.5` zirvesi `Ep 18–21` civarında oluşmakta, `Ep 35–50` arasında CosineLR soğumasıyla sabit eşikli `FP@0.50` `~4,800–5,150 → ~3,200–3,400` seviyesine düşerek `uLRP@0.50` ve `Macro F1` yükselmektedir. Eşikten bağımsız `best_molrp.pt` (`Ep 26–38`) iki rejim arasındaki en dengeli çalışma noktasını vermektedir.
+- **17/20 Hücrede Genel Liderlik ve Son 10-Epoch Kararlılığı (`v6_1`):** Yalnızca **`29`** öğrenilebilir ön-katman parametresine sahip `v6_1`, 5 seçim kuralı × 4 çekirdek metriğin (`mAP@0.5`, `mAP@.5:.95`, `moLRP`, `uLRP@0.50`) **`17/20` hücresinde** liderdir:
+  - Tam simetrik **`Ep 50 vs Ep 50`** ve **`Best uLRP@0.50`** kurallarının her ikisinde **`4/4` çekirdek metrikte** 1. sıradadır (`Ep 50`'de `8bit_jpg_1`'e karşı **`+1.44 mAP@0.5`**, **`+1.43 mAP@.5:.95`**, **`+2.72 Macro F1`**, **`+1.00 moLRP`**; `v5_2_2_1`'e karşı **`+2.19 mAP@0.5`** ve **`+3.49 Macro F1`**).
+  - Tek-epoch seçimi gürültüsünü bastıran **`Ep 41–50` ortalamasında** `v6_1` **`60.73% mAP@0.5`** ve **`37.00% mAP@.5:.95`** ile tüm rakiplerinin `1.00–1.82` puan (`mAP@0.5`) ve `0.89–1.53` puan (`mAP@.5:.95`) önündedir.
+  - **`Best moLRP` (Ep 26) Ödünleşimi:** `v6_1` eşikten bağımsız `moLRP` (`32.12`), `mAP@0.5` (`62.19%`) ve `mAP@.5:.95` (`37.72%`) hücrelerinde 1. sırada yer alırken, Ep 26 henüz geç-epoch güven kalibrasyonu (CosineLR soğuması) öncesinde seçildiği için sabit eşikli `uLRP@0.50` (`37.07`) ve `FP@0.50` (`4,835`) açısından 4 model arasında 4. sıradadır (Ep 38'de seçilen `8bit_jpg_1` `uLRP@0.50=38.52`, `FP=3,674`).
+- **Parametre Verimliliği vs Aşırı Uyum (`v6_1` 29p vs `v5_2_2_1` 27.7Kp — Dürüst Değerlendirme):** `v5_2_2_1` en düşük eğitim kaybına (`Ep 50 loss = 0.2917`) inmesine rağmen Ep 50 doğrulama `mAP@0.5` skorunda (`58.34%`) ve Ep 41–50 ortalamasında (`58.91%`) 4 model içinde sonuncudur. Farklı kontrol noktalarından cımbızlama yapılmadığında tablo nettir: `v5_2_2_1`'in `person F1 = 71.57%` ve `Ana-6 mAP@.5:.95 = 38.35%` değerleri `FP@0.50 = 5,149` (en kötü yanlış alarm) üreten erken `best.pt` (Ep 18) ağırlığından gelmekte ve `v6_1` ile arasındaki `0.12–0.26` puanlık fark doğrulama gürültüsü içinde kalmaktadır; `FP@0.50 = 3,201 / 3,225` üreten geç epochlarda (Ep 45/50) ise düşük yanlış alarm, Recall kaybı (`59.97%` vs `v6_1` `62.32%`) pahasına oluşmaktadır. Sızıntısız resmi bölünmede **29 parametreli fizik-tabanlı `v6_1`**, `27.7K` parametreli `v5_2_2_1`'den hem daha güçlü genelleme hem de `~2.6×` daha düşük ön-katman gecikmesi (`5.73 ms` vs `15.23 ms`) sunmaktadır.
+- **Eğitim Dinamiği (Erken `mAP` Zirvesi vs Geç Güven Kalibrasyonu):** Sızıntısız 17-videoluk doğrulama setinde 4 modelin tamamında sıralama tabanlı `mAP@0.5` zirvesi `Ep 18–21` civarında oluşmakta, `Ep 35–50` arasında CosineLR soğumasıyla sabit eşikli `FP@0.50` `~4,800–5,150 → ~3,200–3,400` seviyesine düşerek `uLRP@0.50` ve `Macro F1` yükselmektedir.
 
 ---
 
@@ -314,12 +341,19 @@ Tam JSON kaydı: [`results/learned_hdr_parameters.json`](../learned_hdr_paramete
 | `dr_gate_tau_dn` | `[150, 2500]` | `265.7` *(250 tabanı)* | `159.9` | `153.2` | `150.9` | Alt sınıra yakın (`~153 DN`): `gamma-CDF` dalını çoğu FLIR sahnesinde erken devreye alıyor |
 | `dr_gate_alpha` | `[0.40, 2.50]` | `0.545` | `0.521` | `0.510` | `0.517` | Yumuşak geçiş eğimi (`0.51`), sahneler arası titremeyi önlüyor |
 
+### 4.1. Kısıtlar ve Fiziksel Analiz Notu
+- **Etkin Serbestlik Derecesi (`29` Nominal → `~8–11` Aktif İç Parametre):** `palette_reg_weight=0.02` düzeltmesi sonrasında 18 elemanlı Soft-Ironbow palet sapması Ep 50'de `palette_max_delta = 0.0035` (`< 1/255 ≈ 0.0039`, yani **1 gri seviyenin altında**) kalarak başlangıç paletine pratikte kenetlenmiştir. Ayrıca 3 skaler parametre izinli sınır bölgelerine yaslanmıştır (`span_floor_dn = 2486.7 / 2500`, `dr_gate_tau_dn = 150.9 / 150`, `chroma_narrow = 0.2572 / 0.25`). Dolayısıyla kazanımı taşıyan asıl iç serbestlik dereceleri `gamma`, `detail_gain`, `noise_floor_ratio`, `dde_weights`, `highlight_gain`, `chroma_high` ve `dr_gate_alpha` olmak üzere **~8–11 aktif fiziksel parametredir**.
+- **Sensör ve Kazanç Bağımlılığı:** `span_floor_dn` ve `dr_gate_tau_dn` doğrudan ham `DN` (Digital Number) biriminde tanımlandığından Teledyne FLIR Tau2 radyometrik kazanç ölçeğine özgüdür; farklı bit derinliği veya kazanç eğrisine sahip LWIR sensörlere geçişte yeniden kalibrasyon veya yüzdelik-tabanlı boyutsuzlama gerektirir.
+
 ---
 
-## 5. Kapanış Adımı (Final Sınavı)
+## 5. Kapanış Adımı (Ön-Kayıtlı Donmuş Final Sınavı Protokolü)
 
 1. **4 Temiz Modelin Tamamı (50/50 Epoch) Tamamlandı:** `8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1` (`27,725` param) ve `v6_1` (`29` param) resmi sızıntısız `images_thermal_val` üzerinde 50 epoch tamamlanmıştır.
-2. **Bağımsız Final Sınavı (`video_thermal_test`, `3,749` kare, `8` video):** Eğitim ve hiperparametre seçiminde hiç dokunulmamış `video_thermal_test` üzerinde ön-kayıtlı **`best_molrp.pt` + `last.pt`** protokolüyle 7-dilim + TIDE + `person MR⁻²` + 8-video kırılımı + blok/sekans bootstrap değerlendirmesi koşulacaktır (`scripts/eval_literature_final.py --registry official --eval-split test --sequence-bootstrap`).
+2. **Bağımsız Final Sınavı (`video_thermal_test`, `3,749` kare = `3,493` dolu + `256` boş yol karesi, `8` video):** Eğitim ve hiperparametre seçiminde hiç dokunulmamış `video_thermal_test` üzerinde `skip_empty=False` ve checkpoint `SHA256` doğrulamasıyla:
+   - **Birincil final kıyas:** `last.pt` (Ep 50) üzerinde 8-sınıf `mAP@.5:.95`, `mAP@0.5` ve `uLRP@0.50 / FP@0.50`,
+   - **İkincil final kıyas (eşiksiz):** `best_molrp.pt` üzerinde yalnızca eşiksiz metrikler (`mAP@0.5`, `mAP@.5:.95`, `moLRP`, `person/VRU FLIR-uyarlı MR⁻²`; `best.pt` final testte koşulmaz),
+   - **8-Video İstatistikleri:** `per_video_summary.csv`, `leave-one-video-out` (LOVO), video-düzeyi `exact sign-flip`, 7 DR dilimi video dağılımı, TIDE-benzeri ΔAP ve `n=8` video-kümeli + `~125` kare zaman-bloklu bootstrap tek seferde koşulacaktır (`scripts/eval_literature_final.py --registry official --eval-split test --sequence-bootstrap`).
 
 ---
 
@@ -1369,7 +1403,7 @@ hdr_layer:
   init_proj_mode: spectral
   proj_decorr_weight: 0.5
   rgb_corr_weight: 8.0
-  # v5.2 Plateau Floor + Gain-Only DR-Gate (COCO pretrained backbone ile 50 epoch)
+  # v5.2 Plateau Floor + Gain-Only DR-Gate (ImageNet pretrained ResNet-50 backbone ile 50 epoch; FPN/RPN/ROI sıfırdan)
   use_plateau_floor: true
   init_span_floor: 700.0
   pmf_plateau_max: 0.08
@@ -1774,6 +1808,7 @@ class FLIRThermalDataset(Dataset):
         self.split_dir = Path(split_dir)
         self.mode = mode
         self.require_high_bit = require_high_bit
+        self.skip_empty = bool(skip_empty)
         self.augment = bool(augment)
         self.hflip_prob = float(hflip_prob)
         self.crop_prob = float(crop_prob)
@@ -1875,6 +1910,7 @@ class FLIRThermalDataset(Dataset):
                 f"No matched samples found in {self.split_dir} for mode='{mode}'. "
                 f"Check COCO file ({self.coco_path}) and image extensions."
             )
+        self.num_empty_frames: int = sum(1 for s in self.samples if not s["objects"])
 
     def __len__(self) -> int:
         return len(self.samples)
@@ -2939,7 +2975,7 @@ class LearnableYChromaHDR(nn.Module):
       - v5.2.2 highlight_tail (log P99+) injected cleanly into Luminance (Y)
       - Learnable bounded 6-anchor Soft-Ironbow 3D color curve (Cr, Cb)
         so all 3 RGB channels move harmoniously without splitting objects.
-    ~30 learnable parameters (~8.5 ms on GTX 1660 Ti FP32; see LearnableYChromaHDRv61 for <2 ms).
+    ~30 learnable parameters (~8.5 ms on GTX 1660 Ti FP32; see LearnableYChromaHDRv61 for ~5.73 ms).
     """
 
     _SOFT_IRONBOW_ANCHORS = [
@@ -3290,7 +3326,7 @@ class LearnableYChromaHDRv61(nn.Module):
       3. Widens saturated parameter bounds (span_floor up to 2500 DN, detail_gain up to 0.65,
          dr_gate_tau in [150, 2500] DN) with calmer narrow-DR residual gating (min_scale=0.15).
       4. Vectorizes batched histogram/CDF (no Python batch loop / torch.histc) and uses
-         4x4 strided subsampling for single-pass quantiles (<2 ms GPU frontend latency).
+         4x4 strided subsampling for single-pass quantiles (~5.73 ms on GTX 1660 Ti at 512x640 FP32).
     29 learnable parameters; regularization_loss() is pre-scaled by palette_reg_weight.
     """
 
@@ -4057,47 +4093,61 @@ def compute_map_metrics(
     ground_truths: Sequence[Dict[str, np.ndarray]],
     num_classes: int,
 ) -> Dict[str, float]:
-    """Compute COCO-style mAP@0.5 and mAP@0.5:0.95 over predicted & GT boxes."""
+    """Compute 101-point COCO-style mAP@0.5 and mAP@0.5:0.95 over predicted & GT boxes."""
     iou_thresholds = np.linspace(0.50, 0.95, 10)
-    aps_per_iou: List[float] = []
-    ap50_per_class: List[float] = []
+    aps_by_thr: List[List[float]] = [[] for _ in range(len(iou_thresholds))]
 
-    for iou_thr in iou_thresholds:
-        class_aps: List[float] = []
-        for cls_id in range(1, num_classes + 1):
-            gt_by_img: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
-            total_gt = 0
-            preds_for_cls: List[Tuple[float, int, np.ndarray]] = []
+    for cls_id in range(1, num_classes + 1):
+        gt_len_by_img: Dict[int, int] = {}
+        iou_mat_by_img: Dict[int, np.ndarray] = {}
+        total_gt = 0
+        preds_for_cls: List[Tuple[float, int, int]] = []
 
-            for img_idx, (pred, gt) in enumerate(zip(predictions, ground_truths)):
-                gt_mask = gt["labels"] == cls_id
-                gt_boxes = gt["boxes"][gt_mask]
-                gt_by_img[img_idx] = (gt_boxes, np.zeros(len(gt_boxes), dtype=bool))
-                total_gt += len(gt_boxes)
+        for img_idx, (pred, gt) in enumerate(zip(predictions, ground_truths)):
+            gt_mask = gt["labels"] == cls_id
+            gt_boxes = gt["boxes"][gt_mask]
+            n_g = len(gt_boxes)
+            gt_len_by_img[img_idx] = n_g
+            total_gt += n_g
 
-                pred_mask = pred["labels"] == cls_id
-                for box, score in zip(pred["boxes"][pred_mask], pred["scores"][pred_mask]):
-                    preds_for_cls.append((float(score), img_idx, box))
+            pred_mask = pred["labels"] == cls_id
+            p_boxes = pred["boxes"][pred_mask]
+            p_scores = pred["scores"][pred_mask]
+            if len(p_boxes) > 0:
+                if n_g > 0:
+                    iou_mat_by_img[img_idx] = _box_iou_np(p_boxes, gt_boxes)
+                for local_pi, score in enumerate(p_scores):
+                    preds_for_cls.append((float(score), img_idx, local_pi))
 
-            if total_gt == 0:
-                continue
+        if total_gt == 0:
+            continue
 
-            if not preds_for_cls:
-                class_aps.append(0.0)
-                continue
+        if not preds_for_cls:
+            for t_idx in range(len(iou_thresholds)):
+                aps_by_thr[t_idx].append(0.0)
+            continue
 
-            preds_for_cls.sort(key=lambda x: x[0], reverse=True)
-            tp = np.zeros(len(preds_for_cls), dtype=np.float32)
-            fp = np.zeros(len(preds_for_cls), dtype=np.float32)
+        preds_for_cls.sort(key=lambda x: x[0], reverse=True)
+        n_preds = len(preds_for_cls)
 
-            for i, (_, img_idx, pbox) in enumerate(preds_for_cls):
-                gt_boxes, matched = gt_by_img[img_idx]
-                if len(gt_boxes) == 0:
+        for t_idx, iou_thr in enumerate(iou_thresholds):
+            matched_by_img = {
+                img_idx: np.zeros(n_g, dtype=bool)
+                for img_idx, n_g in gt_len_by_img.items()
+                if n_g > 0
+            }
+            tp = np.zeros(n_preds, dtype=np.float32)
+            fp = np.zeros(n_preds, dtype=np.float32)
+
+            for i, (_, img_idx, local_pi) in enumerate(preds_for_cls):
+                if gt_len_by_img[img_idx] == 0:
                     fp[i] = 1.0
                     continue
-                ious = _box_iou_np(pbox[None, :], gt_boxes)[0]
-                best_j = int(np.argmax(ious))
-                if ious[best_j] >= iou_thr and not matched[best_j]:
+                matched = matched_by_img[img_idx]
+                ious = iou_mat_by_img[img_idx][local_pi]
+                ious_masked = np.where(matched, -1.0, ious)
+                best_j = int(np.argmax(ious_masked))
+                if ious_masked[best_j] >= iou_thr:
                     tp[i] = 1.0
                     matched[best_j] = True
                 else:
@@ -4107,17 +4157,13 @@ def compute_map_metrics(
             fp_cum = np.cumsum(fp)
             recalls = tp_cum / max(total_gt, 1)
             precisions = tp_cum / np.maximum(tp_cum + fp_cum, 1e-9)
-            class_aps.append(_compute_ap_101(recalls, precisions))
+            aps_by_thr[t_idx].append(_compute_ap_101(recalls, precisions))
 
-        mean_ap = float(np.mean(class_aps)) if class_aps else 0.0
-        aps_per_iou.append(mean_ap)
-        if abs(iou_thr - 0.50) < 1e-6:
-            ap50_per_class = class_aps
-
+    aps_per_iou = [float(np.mean(c_aps)) if c_aps else 0.0 for c_aps in aps_by_thr]
     return {
         "mAP@0.5": float(aps_per_iou[0]) if aps_per_iou else 0.0,
         "mAP@0.5:0.95": float(np.mean(aps_per_iou)) if aps_per_iou else 0.0,
-        "evaluated_classes": len(ap50_per_class),
+        "evaluated_classes": len(aps_by_thr[0]),
     }
 
 
@@ -4166,6 +4212,10 @@ def compute_lrp_metrics(
                 preds_cls.append((float(score), img_idx, box))
 
         if total_gt == 0:
+            n_fp = sum(1 for sc, _, _ in preds_cls if sc >= fixed_conf)
+            micro_fp += n_fp
+            if is_vru:
+                vru_fp += n_fp
             continue
 
         if not preds_cls:
@@ -4187,10 +4237,11 @@ def compute_lrp_metrics(
             if len(gboxes) == 0:
                 continue
             ious = _box_iou_np(pbox[None, :], gboxes)[0]
-            best_j = int(np.argmax(ious))
-            if ious[best_j] >= iou_threshold and not matched[best_j]:
+            ious_masked = np.where(matched, -1.0, ious)
+            best_j = int(np.argmax(ious_masked))
+            if ious_masked[best_j] >= iou_threshold:
                 is_tp[i] = 1
-                loc_err[i] = 1.0 - float(ious[best_j])
+                loc_err[i] = 1.0 - float(ious_masked[best_j])
                 matched[best_j] = True
 
         k_fixed = int(np.sum(scores_arr >= fixed_conf))
@@ -4565,7 +4616,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
@@ -5774,6 +5825,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import sys
@@ -5802,7 +5854,18 @@ from termalhdr.eval.metrics import (
 from termalhdr.models import build_detector_experiment
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train_compare import split_ids_by_sequence  # noqa: E402
+from train_compare import extract_video_sequence_id, split_ids_by_sequence  # noqa: E402
+
+
+def _sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _build_aligned_val_datasets(
@@ -5813,6 +5876,7 @@ def _build_aligned_val_datasets(
     max_val: Optional[int] = None,
     split_mode: str = "frame",
     eval_split: str = "auto",
+    skip_empty: bool = False,
 ) -> Tuple[Dict[str, torch.utils.data.Dataset], Dict[str, List[dict]], List[str]]:
     """Replicate exact common-image_id validation/test split logic from scripts/train_compare.py."""
     unique_modes = list(dict.fromkeys(("16bit" if v == "hdr_irnet" else v) for v in variants))
@@ -5847,6 +5911,7 @@ def _build_aligned_val_datasets(
                 mode=dm,
                 target_classes=class_names if class_names else target_classes,
                 max_samples=None,
+                skip_empty=skip_empty,
                 tiff_dir=splits[split_key].tiff_dir,
                 coco_json=splits[split_key].coco_json,
             )
@@ -6282,11 +6347,12 @@ def format_markdown_summary(
     slice_order: Sequence[str],
     cutoffs: Dict[str, float],
     tag: str,
+    eval_split: str = "val",
 ) -> str:
     lines = [
-        f"# TermalHDR High-DR Alt-Küme Değerlendirmesi (`*_{tag}.pt`)",
+        f"# TermalHDR High-DR Alt-Küme Değerlendirmesi (`*_{tag}.pt`, split=`{eval_split}`)",
         "",
-        "## Dinamik Aralık Eşikleri (16-bit Val Seti)",
+        f"## Dinamik Aralık Eşikleri (16-bit `{eval_split}` Seti)",
         f"- `dr_full = max - min`: P50=`{cutoffs['dr_full_p50']:.0f}`, P80 (Top %20)=`{cutoffs['dr_full_p80']:.0f}`, P90 (Top %10)=`{cutoffs['dr_full_p90']:.0f}` DN",
         f"- `dr_robust = P99.5 - P0.5`: P80 (Top %20)=`{cutoffs['dr_robust_p80']:.0f}` DN",
         f"- `hotspot_ratio = (max - P99)/(P99 - P1)`: P80 (Top %20)=`{cutoffs['hotspot_ratio_p80']:.3f}`, P90 (Top %10)=`{cutoffs['hotspot_ratio_p90']:.3f}`",
@@ -6376,7 +6442,10 @@ def run_high_dr_eval(
     baseline_ckpt_dir: Optional[Path] = None,
     split_mode: str = "sequence",
     eval_split: str = "auto",
+    skip_empty: bool = False,
 ) -> None:
+    if eval_split == "test" and skip_empty:
+        raise ValueError("skip_empty=True is forbidden when eval_split='test'; all 3,749 frames must be evaluated.")
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     proj_cfg = cfg.get("project", {})
     data_cfg = cfg.get("data", {})
@@ -6406,6 +6475,7 @@ def run_high_dr_eval(
         max_val=max_val,
         split_mode=split_mode,
         eval_split=eval_split,
+        skip_empty=skip_empty,
     )
     val_id_to_pos: Dict[str, Dict[int, int]] = {
         v: {int(s["image_id"]): idx for idx, s in enumerate(samples)}
@@ -6415,6 +6485,21 @@ def run_high_dr_eval(
 
     # Ensure we always compute DR stats from 16bit samples
     val_16_samples = val_samples_map.get("hdr_irnet") or val_samples_map["_16bit_ref"]
+    expected_ids = {int(s["image_id"]) for s in val_16_samples}
+    id_to_seq = {
+        int(s["image_id"]): extract_video_sequence_id(str(s.get("file_name", "")))
+        for s in val_16_samples
+    }
+    n_empty_frames = sum(1 for s in val_16_samples if len(s.get("objects", [])) == 0)
+    print(
+        f"[INFO] Split='{eval_split}' (skip_empty={skip_empty}): {len(expected_ids)} kare "
+        f"({n_empty_frames} boş kare, {len(set(id_to_seq.values()))} video sekansı)"
+    )
+    if eval_split == "test":
+        assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8, (
+            f"Official video_thermal_test integrity check failed: expected 3749 frames and 8 videos, "
+            f"got {len(expected_ids)} frames and {len(set(id_to_seq.values()))} videos."
+        )
 
     dr_rows = compute_val_dr_stats(val_16_samples)
     slices, cutoffs = build_dr_slices(dr_rows)
@@ -6459,6 +6544,13 @@ def run_high_dr_eval(
                     f"Checkpoint bulunamadı: {ckpt_path} (baseline_ckpt_dir={baseline_ckpt_dir})"
                 )
 
+            ckpt_sha256 = _sha256_file(ckpt_path)
+            cache_meta = {
+                "eval_split": eval_split,
+                "ckpt_sha256": ckpt_sha256,
+                "skip_empty": bool(skip_empty),
+                "n_frames": len(expected_ids),
+            }
             pred_cache_path = out_dir / f"_preds_cache_{v}_{tag}.pt"
             model, _ = build_detector_experiment(
                 variant=v,
@@ -6475,13 +6567,36 @@ def run_high_dr_eval(
             model.load_state_dict(state)
             model.to(device)
 
+            cache_valid = False
             if pred_cache_path.exists():
                 cached = torch.load(pred_cache_path, map_location="cpu", weights_only=False)
-                preds_by_id = cached["preds_by_id"]
-                gts_by_id = cached["gts_by_id"]
-                fps = float(cached["fps"])
-                print(f"  [{v}_{tag}] önbellekten yüklendi: {len(preds_by_id)} kare | {fps:.1f} FPS", flush=True)
-            else:
+                c_preds = cached.get("preds_by_id", {}) if isinstance(cached, dict) else {}
+                c_gts = cached.get("gts_by_id", {}) if isinstance(cached, dict) else {}
+                c_meta = cached.get("meta") if isinstance(cached, dict) else None
+                if (
+                    isinstance(c_meta, dict)
+                    and set(c_preds.keys()) == expected_ids
+                    and set(c_gts.keys()) == expected_ids
+                    and c_meta.get("eval_split") == eval_split
+                    and c_meta.get("ckpt_sha256") == ckpt_sha256
+                    and c_meta.get("skip_empty") is bool(skip_empty)
+                ):
+                    preds_by_id = c_preds
+                    gts_by_id = c_gts
+                    fps = float(cached["fps"])
+                    cache_valid = True
+                    print(
+                        f"  [{v}_{tag}] önbellekten yüklendi (sha256={ckpt_sha256[:12]}): "
+                        f"{len(preds_by_id)} kare | {fps:.1f} FPS",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"  [WARN] [{v}_{tag}] önbellek meta/ID uyuşmazlığı, yeniden hesaplanıyor...",
+                        flush=True,
+                    )
+
+            if not cache_valid:
                 t0 = time.perf_counter()
                 preds_by_id, gts_by_id, fps = collect_predictions(
                     model,
@@ -6490,8 +6605,15 @@ def run_high_dr_eval(
                     device=device,
                     batch_size=batch_size,
                 )
-                torch.save({"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps}, pred_cache_path)
-                print(f"  [{v}_{tag}] inference bitti: {len(preds_by_id)} kare | {fps:.1f} FPS ({time.perf_counter()-t0:.1f}s)", flush=True)
+                torch.save(
+                    {"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps, "meta": cache_meta},
+                    pred_cache_path,
+                )
+                print(
+                    f"  [{v}_{tag}] inference bitti (sha256={ckpt_sha256[:12]}): "
+                    f"{len(preds_by_id)} kare | {fps:.1f} FPS ({time.perf_counter()-t0:.1f}s)",
+                    flush=True,
+                )
 
             preds_map[v] = preds_by_id
             gts_ref = gts_by_id
@@ -6523,7 +6645,9 @@ def run_high_dr_eval(
         (out_dir / f"high_dr_results_{tag}.json").write_text(
             json.dumps(payload, indent=2), encoding="utf-8"
         )
-        summary_md = format_markdown_summary(slice_results, variants, slice_order, cutoffs, tag)
+        summary_md = format_markdown_summary(
+            slice_results, variants, slice_order, cutoffs, tag, eval_split=eval_split
+        )
         (out_dir / f"high_dr_summary_{tag}.md").write_text(summary_md, encoding="utf-8")
         save_slice_comparison_plot(
             slice_results, variants, slice_order, tag, out_dir / f"high_dr_comparison_{tag}.png"
@@ -6574,6 +6698,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Evaluation split ('val' for official images_thermal_val, 'test' for video_thermal_test)",
     )
     parser.add_argument("--split-mode", type=str, default="sequence", choices=["sequence", "frame"])
+    parser.add_argument("--skip-empty", action="store_true", help="Skip 0-GT frames (default False: keep empty frames)")
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--max-val", type=int, default=None)
     args = parser.parse_args(argv)
@@ -6594,6 +6719,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         baseline_ckpt_dir=args.baseline_ckpt_dir,
         split_mode=args.split_mode,
         eval_split=args.eval_split,
+        skip_empty=bool(args.skip_empty),
     )
     return 0
 
@@ -6607,39 +6733,42 @@ if __name__ == "__main__":
 ## DOSYA: `scripts/eval_literature_final.py`
 
 ```python
-"""TermalHDR — Final Literature Evaluation Suite (07_TermalHDR_Final_Literatur_Test_Plani.md).
+"""TermalHDR — Final Literature Evaluation Suite.
 
-Evaluates all trained TermalHDR ResNet-50 FPN v2 models (baselines + v4.x + v5.x)
-on the exact deterministic 1,465-frame FLIR ADAS validation split across:
+Evaluates trained TermalHDR ResNet-50 FPN v2 models (official leak-free 50-ep models or legacy Phase-1 archive)
+on official FLIR ADAS v2 validation (`images_thermal_val`) or independent test (`video_thermal_test`) splits across:
   - 7 Dynamic-Range slices (all_val, normal_dr_bottom50, high_dr_top20, high_dr_top10,
-    robust_hdr_top20, hotspot_top20, hotspot_top10)
+    robust_hdr_top20, hotspot_top20, hotspot_top10) + slice video composition
+  - Per-video breakdown (`per_video_summary.csv`), Leave-One-Video-Out (LOVO), and video-level exact sign-flip
   - 3 Class groups (all_8, main_6, vru_3)
-  - Peer-reviewed metrics:
+  - Literature metrics:
       A. LRP (Oksuz et al., ECCV 2018 / TPAMI 2021): moLRP, oLRP_Loc/FP/FN, s*, uLRP@0.50, VRU-LRP
-      B. TIDE (Bolya et al., ECCV 2020): 6-category dAP (Cls/Loc/Both/Dupe/Bkg/Miss) + TIDE-Lite@0.50
-      C. ADAS VRU (Dollar et al., TPAMI 2012 / ISO 21448): person & VRU MR^-2 (LAMR) + FPPI curve
-      D. COCO (Lin et al., ECCV 2014): mAP@0.5, mAP@0.5:0.95, AP_S/AP_M/AP_L, F1@0.25 & F1@0.50
-      E. Paired Bootstrap (B=1,000, 95% CI & two-sided p-value)
+      B. TIDE-Style FP-Suppression dAP (inspired by Bolya et al., ECCV 2020) + TIDE-Lite@0.50
+      C. FLIR-Adapted ADAS VRU MR^-2 (LAMR over [1e-2, 1e0] FPPI, no occlusion/ignore subset)
+      D. 101-Point COCO-Style AP (mAP@0.5, mAP@0.5:0.95, AP_S/AP_M/AP_L, F1@0.25 & F1@0.50)
+      E. Sequence-Clustered & Time-Blocked Paired Bootstrap (B=1,000, 95% CI & two-sided p-value)
   - 5 publication-quality figures (fig1..fig5) + CSV + JSON + Markdown summary.
 
-Crash-safe & resumable:
-  - Stage A dumps each model's predictions atomically to predictions_cache/<key>.pt.
-  - Existing valid Drive caches (_preds_cache_*.pt) are automatically verified & reused (0 GPU time).
-  - Re-running the exact same command resumes seamlessly from the last unfinished model.
+Crash-safe & verified cache:
+  - Stage A dumps each model's predictions atomically to predictions_cache/<key>.pt with
+    {split, ckpt_sha256, skip_empty} verification.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
+import re
 import sys
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import matplotlib
 
@@ -6686,15 +6815,50 @@ SLICE_ORDER = [
     "hotspot_top10",
 ]
 
-SLICE_LABELS = {
-    "all_val": "All Val\n(1465)",
-    "normal_dr_bottom50": "Normal DR\n(≤P50)",
-    "high_dr_top20": "High DR\n(Top 20%)",
-    "high_dr_top10": "High DR\n(Top 10%)",
-    "robust_hdr_top20": "Robust HDR\n(Top 20%)",
-    "hotspot_top20": "Hotspot\n(Top 20%)",
-    "hotspot_top10": "Hotspot\n(Top 10%)",
+SLICE_BASE_LABELS = {
+    "all_val": "All {split_lbl}\n({n:,})",
+    "normal_dr_bottom50": "Normal DR\n≤P50 ({n:,})",
+    "high_dr_top20": "High DR\nTop 20% ({n:,})",
+    "high_dr_top10": "High DR\nTop 10% ({n:,})",
+    "robust_hdr_top20": "Robust HDR\nTop 20% ({n:,})",
+    "hotspot_top20": "Hotspot\nTop 20% ({n:,})",
+    "hotspot_top10": "Hotspot\nTop 10% ({n:,})",
 }
+
+
+def _sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _format_slice_labels(results: Dict[str, Any], first_model_key: str) -> Dict[str, str]:
+    split_lbl = str(results.get("meta", {}).get("split_display", "Eval"))
+    out: Dict[str, str] = {}
+    for s in SLICE_ORDER:
+        n = int(results["slices"][s][first_model_key]["all_8"]["frames"])
+        out[s] = SLICE_BASE_LABELS[s].format(split_lbl=split_lbl, n=n)
+    return out
+
+
+def _model_plot_style(sp: "ModelSpec") -> Tuple[float, str, float]:
+    """Generalized line style for both Phase-2 official models and Phase-1 legacy models."""
+    if sp.variant == "8bit_jpg":
+        return 2.3, "--", 0.92
+    if sp.variant == "8bit_minmax":
+        return 2.1, ":", 0.90
+    if sp.key.startswith("v6_1"):
+        return 2.8, "-", 0.98
+    if sp.key.startswith("v5_2_2_1"):
+        return 2.4, "-.", 0.94
+    if sp.key in ("v5_1", "v5_2", "v5_2_2", "v5_2_2_cd", "v6_0", "v6_0_lrp"):
+        return 2.4, "-", 0.92
+    return 1.4, "-", 0.72
 
 VRU_CLASSES = ("person", "bike", "motor")
 EXCLUDE_MAIN6 = ("light", "sign")
@@ -6889,7 +7053,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_jpg_best.pt",
             drive_cache_rel=None,
             color="#64748b",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="8bit_jpg_1_molrp",
@@ -6899,7 +7063,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_jpg_best_molrp.pt",
             drive_cache_rel=None,
             color="#475569",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="8bit_jpg_1_ep50",
@@ -6909,7 +7073,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_jpg_last.pt",
             drive_cache_rel=None,
             color="#334155",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="8bit_minmax_1_best",
@@ -6919,7 +7083,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_minmax_best.pt",
             drive_cache_rel=None,
             color="#0ea5e9",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="8bit_minmax_1_molrp",
@@ -6929,7 +7093,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_minmax_best_molrp.pt",
             drive_cache_rel=None,
             color="#0284c7",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="8bit_minmax_1_ep50",
@@ -6939,7 +7103,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="baselines_1_official_50ep/8bit_minmax_last.pt",
             drive_cache_rel=None,
             color="#0369a1",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v6_1_best",
@@ -6949,7 +7113,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v6_1_official_50ep/hdr_irnet_best.pt",
             drive_cache_rel=None,
             color="#10b981",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v6_1_molrp",
@@ -6959,7 +7123,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v6_1_official_50ep/hdr_irnet_best_molrp.pt",
             drive_cache_rel=None,
             color="#059669",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v6_1_ep50",
@@ -6969,7 +7133,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v6_1_official_50ep/hdr_irnet_last.pt",
             drive_cache_rel=None,
             color="#047857",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v5_2_2_1_best",
@@ -6979,7 +7143,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_best.pt",
             drive_cache_rel=None,
             color="#f59e0b",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v5_2_2_1_molrp",
@@ -6989,7 +7153,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_best_molrp.pt",
             drive_cache_rel=None,
             color="#d97706",
-            optional=True,
+            optional=False,
         ),
         ModelSpec(
             key="v5_2_2_1_ep50",
@@ -6999,7 +7163,7 @@ def get_official_clean_registry() -> List[ModelSpec]:
             ckpt_rel="run_v5_2_2_1_clean_50ep/hdr_irnet_last.pt",
             drive_cache_rel=None,
             color="#b45309",
-            optional=True,
+            optional=False,
         ),
     ]
 
@@ -7112,6 +7276,8 @@ def compute_lrp_metrics(
                 preds_cls.append((float(score), img_idx, box))
 
         if total_gt == 0:
+            n_fp = sum(1 for sc, _, _ in preds_cls if sc >= fixed_conf)
+            micro_fp += n_fp
             continue
 
         if not preds_cls:
@@ -7143,10 +7309,11 @@ def compute_lrp_metrics(
             if len(gboxes) == 0:
                 continue
             ious = _box_iou_np(pbox[None, :], gboxes)[0]
-            best_j = int(np.argmax(ious))
-            if ious[best_j] >= iou_threshold and not matched[best_j]:
+            ious_masked = np.where(matched, -1.0, ious)
+            best_j = int(np.argmax(ious_masked))
+            if ious_masked[best_j] >= iou_threshold:
                 is_tp[i] = 1
-                loc_err[i] = 1.0 - float(ious[best_j])
+                loc_err[i] = 1.0 - float(ious_masked[best_j])
                 matched[best_j] = True
 
         # Micro accumulators at fixed_conf (note: greedy matching above is score-descending,
@@ -7291,17 +7458,26 @@ def compute_tide_metrics(
                     continue
 
                 ious_row = iou_mat[pi]
-                best_same_iou = float(np.max(ious_row[same_gt_idx])) if len(same_gt_idx) > 0 else 0.0
-                best_same_g = int(same_gt_idx[int(np.argmax(ious_row[same_gt_idx]))]) if len(same_gt_idx) > 0 else -1
+                if len(same_gt_idx) > 0:
+                    same_ious = ious_row[same_gt_idx]
+                    best_same_iou = float(np.max(same_ious))
+                    unmatched_same_ious = np.where(gt_matched_all[same_gt_idx], -1.0, same_ious)
+                    best_unmatched_pos = int(np.argmax(unmatched_same_ious))
+                    best_unmatched_iou = float(unmatched_same_ious[best_unmatched_pos])
+                    best_unmatched_g = int(same_gt_idx[best_unmatched_pos])
+                else:
+                    best_same_iou = 0.0
+                    best_unmatched_iou = -1.0
+                    best_unmatched_g = -1
                 best_other_iou = float(np.max(ious_row[other_gt_idx])) if len(other_gt_idx) > 0 else 0.0
 
-                if best_same_iou >= tau_f and not gt_matched_all[best_same_g]:
-                    gt_matched_all[best_same_g] = True
+                if best_unmatched_iou >= tau_f:
+                    gt_matched_all[best_unmatched_g] = True
                     per_cls_matched_gt[c] += 1
                     err = "TP"
                     per_cls_records[c].append((sc, 1, err))
                     if sc >= fixed_conf:
-                        gt_matched_fixed[best_same_g] = True
+                        gt_matched_fixed[best_unmatched_g] = True
                         lite["TP"] += 1
                 else:
                     if best_same_iou >= tau_f:
@@ -7444,8 +7620,9 @@ def compute_lamr_fppi(
             fp[i] = 1.0
             continue
         ious = _box_iou_np(pbox[None, :], gboxes)[0]
-        best_j = int(np.argmax(ious))
-        if ious[best_j] >= iou_threshold and not matched[best_j]:
+        ious_masked = np.where(matched, -1.0, ious)
+        best_j = int(np.argmax(ious_masked))
+        if ious_masked[best_j] >= iou_threshold:
             tp[i] = 1.0
             matched[best_j] = True
         else:
@@ -7547,8 +7724,16 @@ def compute_coco_scale_ap(
                         fp_list.append(1.0)
                     continue
                 ious = _box_iou_np(pbox[None, :], gboxes)[0]
-                best_j = int(np.argmax(ious))
-                if ious[best_j] >= iou_threshold and not matched[best_j]:
+                ious_in_rng = np.where(matched | (~in_rng), -1.0, ious)
+                best_in = int(np.argmax(ious_in_rng))
+                if ious_in_rng[best_in] >= iou_threshold:
+                    best_j = best_in
+                    best_iou = float(ious_in_rng[best_in])
+                else:
+                    ious_masked = np.where(matched, -1.0, ious)
+                    best_j = int(np.argmax(ious_masked))
+                    best_iou = float(ious_masked[best_j])
+                if best_iou >= iou_threshold:
                     matched[best_j] = True
                     if in_rng[best_j]:
                         tp_list.append(1.0)
@@ -7631,6 +7816,47 @@ def _per_frame_lrp_counts(
     return arr
 
 
+def _extract_frame_sort_key(sample: dict) -> Tuple[int, str, int]:
+    fn = str(sample.get("file_name", ""))
+    m = re.search(r"-frame-(\d+)", Path(fn).stem)
+    frame_idx = int(m.group(1)) if m else 10**9
+    return (frame_idx, fn, int(sample.get("image_id", 0)))
+
+
+def build_time_block_ids(
+    samples: Sequence[dict],
+    block_size: int = 125,
+) -> Dict[int, str]:
+    """Partition frames within each video sequence into contiguous ~100-150 frame temporal blocks."""
+    if block_size < 2:
+        raise ValueError(f"block_size must be >= 2, got {block_size}")
+    by_seq: Dict[str, List[dict]] = {}
+    for s in samples:
+        seq = extract_video_sequence_id(str(s.get("file_name", "")))
+        by_seq.setdefault(seq, []).append(s)
+
+    min_tail = max(20, block_size // 3)
+    id_to_block: Dict[int, str] = {}
+    for seq in sorted(by_seq.keys()):
+        seq_samples = sorted(by_seq[seq], key=_extract_frame_sort_key)
+        n = len(seq_samples)
+        if n <= block_size:
+            for s in seq_samples:
+                id_to_block[int(s["image_id"])] = f"{seq}::blk000"
+            continue
+        chunks: List[List[dict]] = [
+            seq_samples[i : i + block_size] for i in range(0, n, block_size)
+        ]
+        if len(chunks) >= 2 and len(chunks[-1]) < min_tail:
+            chunks[-2].extend(chunks[-1])
+            chunks.pop()
+        for b_idx, ch in enumerate(chunks):
+            blk_id = f"{seq}::blk{b_idx:03d}"
+            for s in ch:
+                id_to_block[int(s["image_id"])] = blk_id
+    return id_to_block
+
+
 def run_paired_bootstrap(
     counts_a: np.ndarray,
     counts_b: np.ndarray,
@@ -7639,30 +7865,16 @@ def run_paired_bootstrap(
     seed: int = 42,
     iou_threshold: float = 0.50,
     cluster_ids: Optional[Sequence[str]] = None,
+    cluster_unit_name: str = "sequence",
+    warn_fn: Optional[Callable[[str], None]] = None,
 ) -> Dict[str, Any]:
-    """Paired bootstrap over frames or video-sequence clusters for d(uLRP_Score@0.50) and d(Micro_F1@0.50)."""
+    """Paired bootstrap over frames, video sequences, or temporal blocks for d(uLRP_Score@0.50) and d(Micro_F1@0.50).
+
+    Never silently falls back to i.i.d. frame resampling when `cluster_ids` has < 2 unique clusters.
+    """
     n_frames = len(counts_a)
     if n_frames == 0:
         return {}
-    unit = "frame"
-    arr_a = counts_a
-    arr_b = counts_b
-    if cluster_ids is not None and len(cluster_ids) == n_frames:
-        uniq = sorted(set(cluster_ids))
-        if len(uniq) >= 2:
-            unit = "sequence"
-            c_idx = {u: i for i, u in enumerate(uniq)}
-            agg_a = np.zeros((len(uniq), 4), dtype=np.float64)
-            agg_b = np.zeros((len(uniq), 4), dtype=np.float64)
-            for fi, cid in enumerate(cluster_ids):
-                gi = c_idx[cid]
-                agg_a[gi] += counts_a[fi]
-                agg_b[gi] += counts_b[fi]
-            arr_a = agg_a
-            arr_b = agg_b
-    n = len(arr_a)
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, n, size=(n_boot, n))
     denom_tau = max(1.0 - iou_threshold, 1e-9)
 
     def _scores_from_totals(tot: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -7672,6 +7884,60 @@ def run_paired_bootstrap(
         lrp_score = 100.0 * (1.0 - lrp)
         f1 = 100.0 * np.where((2 * tp + fp + fn) > 0, (2 * tp) / np.maximum(2 * tp + fp + fn, 1.0), 0.0)
         return lrp_score, f1
+
+    unit = "frame"
+    arr_a = counts_a
+    arr_b = counts_b
+    if cluster_ids is not None:
+        if len(cluster_ids) != n_frames:
+            raise ValueError(f"cluster_ids length ({len(cluster_ids)}) != counts length ({n_frames})")
+        uniq = sorted(set(cluster_ids))
+        if len(uniq) < 2:
+            obs_a_lrp, obs_a_f1 = _scores_from_totals(counts_a.sum(axis=0))
+            obs_b_lrp, obs_b_f1 = _scores_from_totals(counts_b.sum(axis=0))
+            msg = (
+                f"Paired bootstrap requested cluster unit '{cluster_unit_name}', but slice contains only "
+                f"{len(uniq)} unique cluster(s) (<2); skipping CI/p-value rather than falling back to frame bootstrap."
+            )
+            warnings.warn(msg, RuntimeWarning, stacklevel=2)
+            if warn_fn is not None:
+                warn_fn(f"[WARN] {msg}")
+            return {
+                "n_frames": int(n_frames),
+                "n_clusters": int(len(uniq)),
+                "bootstrap_unit": f"insufficient_clusters({cluster_unit_name}:{len(uniq)})",
+                "insufficient_clusters": True,
+                "warning": msg,
+                "n_boot": 0,
+                "d_uLRP_Score_050": {
+                    "diff": round(float(obs_a_lrp - obs_b_lrp), 3),
+                    "ci95_lo": None,
+                    "ci95_hi": None,
+                    "p_value": None,
+                    "significant_95": False,
+                },
+                "d_Micro_F1_050": {
+                    "diff": round(float(obs_a_f1 - obs_b_f1), 3),
+                    "ci95_lo": None,
+                    "ci95_hi": None,
+                    "p_value": None,
+                    "significant_95": False,
+                },
+            }
+        unit = cluster_unit_name
+        c_idx = {u: i for i, u in enumerate(uniq)}
+        agg_a = np.zeros((len(uniq), 4), dtype=np.float64)
+        agg_b = np.zeros((len(uniq), 4), dtype=np.float64)
+        for fi, cid in enumerate(cluster_ids):
+            gi = c_idx[cid]
+            agg_a[gi] += counts_a[fi]
+            agg_b[gi] += counts_b[fi]
+        arr_a = agg_a
+        arr_b = agg_b
+
+    n = len(arr_a)
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n, size=(n_boot, n))
 
     obs_a_lrp, obs_a_f1 = _scores_from_totals(arr_a.sum(axis=0))
     obs_b_lrp, obs_b_f1 = _scores_from_totals(arr_b.sum(axis=0))
@@ -7700,10 +7966,235 @@ def run_paired_bootstrap(
         "n_frames": int(n_frames),
         "n_clusters": int(n),
         "bootstrap_unit": unit,
+        "insufficient_clusters": False,
         "n_boot": int(n_boot),
         "d_uLRP_Score_050": _summarize(float(obs_a_lrp - obs_b_lrp), d_lrp),
         "d_Micro_F1_050": _summarize(float(obs_a_f1 - obs_b_f1), d_f1),
     }
+
+
+def compute_exact_video_sign_flip(
+    diffs: Sequence[float],
+    *,
+    max_exact_videos: int = 20,
+    n_mc: int = 100000,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Exact two-sided paired sign-flip permutation test over per-video differences."""
+    d = np.asarray(diffs, dtype=np.float64)
+    v = int(d.size)
+    if v == 0:
+        return {"n_videos": 0, "p_value": None, "exact": False}
+    wins = int(np.sum(d > 1e-12))
+    ties = int(np.sum(np.abs(d) <= 1e-12))
+    losses = int(np.sum(d < -1e-12))
+    obs_mean = float(np.mean(d))
+    if v < 2:
+        return {
+            "n_videos": v,
+            "wins_a": wins,
+            "ties": ties,
+            "losses_a": losses,
+            "mean_diff": round(obs_mean, 3),
+            "median_diff": round(float(np.median(d)), 3),
+            "min_diff": round(float(np.min(d)), 3),
+            "max_diff": round(float(np.max(d)), 3),
+            "p_value": None,
+            "exact": False,
+        }
+    if v <= max_exact_videos:
+        bits = ((np.arange(1 << v, dtype=np.uint32)[:, None] >> np.arange(v, dtype=np.uint32)[None, :]) & 1)
+        signs = np.where(bits == 1, 1.0, -1.0)
+        perm_means = (signs @ d) / float(v)
+        exact = True
+    else:
+        rng = np.random.default_rng(seed)
+        signs = rng.choice(np.array([-1.0, 1.0]), size=(n_mc, v))
+        perm_means = (signs @ d) / float(v)
+        exact = False
+    p_val = float(np.mean(np.abs(perm_means) >= abs(obs_mean) - 1e-12))
+    return {
+        "n_videos": v,
+        "wins_a": wins,
+        "ties": ties,
+        "losses_a": losses,
+        "mean_diff": round(obs_mean, 3),
+        "median_diff": round(float(np.median(d)), 3),
+        "min_diff": round(float(np.min(d)), 3),
+        "max_diff": round(float(np.max(d)), 3),
+        "p_value": round(p_val, 5),
+        "exact": exact,
+    }
+
+
+def compute_slice_video_distribution(
+    slices: Dict[str, set],
+    id_to_seq: Dict[int, str],
+) -> Dict[str, Dict[str, Any]]:
+    """Compute per-slice video sequence composition (frame counts and % shares)."""
+    all_seqs = sorted(set(id_to_seq.values()))
+    dist: Dict[str, Dict[str, Any]] = {}
+    for sl in SLICE_ORDER:
+        s_ids = sorted(iid for iid in slices.get(sl, set()) if iid in id_to_seq)
+        total = len(s_ids)
+        counts: Dict[str, int] = {}
+        for iid in s_ids:
+            sq = id_to_seq[iid]
+            counts[sq] = counts.get(sq, 0) + 1
+        ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        dist[sl] = {
+            "total_frames": total,
+            "n_videos_present": len(ordered),
+            "n_videos_total": len(all_seqs),
+            "videos": [
+                {
+                    "video_id": sq,
+                    "frames": cnt,
+                    "pct_of_slice": round(100.0 * cnt / max(total, 1), 2),
+                }
+                for sq, cnt in ordered
+            ],
+        }
+    return dist
+
+
+def compute_per_video_and_lovo_analysis(
+    preds_all: Dict[str, Dict[int, Dict[str, np.ndarray]]],
+    gts_ref: Dict[int, Dict[str, np.ndarray]],
+    id_to_seq: Dict[int, str],
+    specs: Sequence[ModelSpec],
+    class_names: Sequence[str],
+    boot_pairs: Sequence[Tuple[str, str]],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Compute per-video metrics table, Leave-One-Video-Out (LOVO) jackknife, and exact video sign-flip."""
+    seq_to_ids: Dict[str, List[int]] = {}
+    for iid in sorted(gts_ref.keys()):
+        sq = id_to_seq.get(iid, "unknown")
+        seq_to_ids.setdefault(sq, []).append(iid)
+    video_ids = sorted(seq_to_ids.keys())
+    all_ordered_ids = sorted(gts_ref.keys())
+    person_cid = [class_names.index("person") + 1] if "person" in class_names else []
+
+    per_video_rows: List[Dict[str, Any]] = []
+    per_video_by_model: Dict[str, Dict[str, Dict[str, Any]]] = {sp.key: {} for sp in specs}
+
+    for vid in video_ids:
+        v_ids = seq_to_ids[vid]
+        g_vid = [gts_ref[iid] for iid in v_ids]
+        n_frames = len(v_ids)
+        n_empty = sum(1 for g in g_vid if len(g["labels"]) == 0)
+        gt_boxes = int(sum(len(g["labels"]) for g in g_vid))
+        present_cids = sorted({int(l) for g in g_vid for l in g["labels"] if 1 <= int(l) <= len(class_names)})
+        present_names = [class_names[c - 1] for c in present_cids]
+        person_gt = int(sum(int(np.sum(g["labels"] == person_cid[0])) for g in g_vid)) if person_cid else 0
+
+        for sp in specs:
+            p_vid = [preds_all[sp.key][iid] for iid in v_ids]
+            coco_v = compute_map_metrics(p_vid, g_vid, num_classes=len(class_names))
+            lrp_v = compute_lrp_metrics(p_vid, g_vid, class_names, iou_threshold=0.50, fixed_conf=0.50)
+            cls025_v = compute_detection_classification_metrics(
+                p_vid, g_vid, len(class_names), class_names=class_names, iou_threshold=0.50, conf_threshold=0.25
+            )
+            cls050_v = compute_detection_classification_metrics(
+                p_vid, g_vid, len(class_names), class_names=class_names, iou_threshold=0.50, conf_threshold=0.50
+            )
+            lamr_p = compute_lamr_fppi(p_vid, g_vid, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": 0.0}
+            pf1_025 = round(100.0 * float(cls025_v["per_class"].get("person", {}).get("f1", 0.0)), 3)
+            pf1_050 = round(100.0 * float(cls050_v["per_class"].get("person", {}).get("f1", 0.0)), 3)
+            fp_050 = int(lrp_v["FP@0.50"])
+            row = {
+                "video_id": vid,
+                "model": sp.key,
+                "label": sp.label,
+                "frames": n_frames,
+                "empty_frames": n_empty,
+                "gt_boxes": gt_boxes,
+                "person_gt_boxes": person_gt,
+                "num_classes_present": len(present_names),
+                "classes_present": ";".join(present_names),
+                "mAP50": round(100.0 * coco_v["mAP@0.5"], 3),
+                "mAP50_95": round(100.0 * coco_v["mAP@0.5:0.95"], 3),
+                "moLRP": lrp_v["moLRP"],
+                "moLRP_Score": lrp_v["moLRP_Score"],
+                "uLRP_050": lrp_v["uLRP@0.50"],
+                "uLRP_Score_050": lrp_v["uLRP_Score@0.50"],
+                "person_F1_025": pf1_025,
+                "person_F1_050": pf1_050,
+                "person_MR2_pct": lamr_p["LAMR_pct"],
+                "TP_050": int(lrp_v["TP@0.50"]),
+                "FP_050": fp_050,
+                "FN_050": int(lrp_v["FN@0.50"]),
+                "FPPI_050": round(fp_050 / max(n_frames, 1), 4),
+            }
+            per_video_rows.append(row)
+            per_video_by_model[sp.key][vid] = row
+
+    # Leave-One-Video-Out (LOVO) evaluation across V folds (only meaningful when V >= 2)
+    lovo_by_model: Dict[str, Dict[str, Dict[str, float]]] = {sp.key: {} for sp in specs}
+    if len(video_ids) >= 2:
+        for dropped_vid in video_ids:
+            drop_set = set(seq_to_ids[dropped_vid])
+            keep_ids = [iid for iid in all_ordered_ids if iid not in drop_set]
+            g_keep = [gts_ref[iid] for iid in keep_ids]
+            for sp in specs:
+                p_keep = [preds_all[sp.key][iid] for iid in keep_ids]
+                coco_k = compute_map_metrics(p_keep, g_keep, num_classes=len(class_names))
+                lrp_k = compute_lrp_metrics(p_keep, g_keep, class_names, iou_threshold=0.50, fixed_conf=0.50)
+                lamr_k = compute_lamr_fppi(p_keep, g_keep, person_cid, iou_threshold=0.50) if person_cid else {"LAMR_pct": 0.0}
+                lovo_by_model[sp.key][dropped_vid] = {
+                    "frames_kept": len(keep_ids),
+                    "mAP50": round(100.0 * coco_k["mAP@0.5"], 3),
+                    "mAP50_95": round(100.0 * coco_k["mAP@0.5:0.95"], 3),
+                    "moLRP_Score": lrp_k["moLRP_Score"],
+                    "uLRP_Score_050": lrp_k["uLRP_Score@0.50"],
+                    "person_MR2_pct": lamr_k["LAMR_pct"],
+                    "FP_050": int(lrp_k["FP@0.50"]),
+                }
+
+    # Pairwise video-level exact sign-flip + LOVO robustness summary
+    pairwise_video: Dict[str, Any] = {}
+    for a, b in boot_pairs:
+        if a not in per_video_by_model or b not in per_video_by_model:
+            continue
+        pk = f"{a}_vs_{b}"
+        sign_flip: Dict[str, Any] = {}
+        for m_key in ("mAP50", "mAP50_95", "moLRP_Score", "uLRP_Score_050"):
+            diffs = [
+                float(per_video_by_model[a][vid][m_key]) - float(per_video_by_model[b][vid][m_key])
+                for vid in video_ids
+            ]
+            sign_flip[m_key] = compute_exact_video_sign_flip(diffs)
+
+        lovo_summary: Dict[str, Any] = {}
+        if len(video_ids) >= 2:
+            for m_key in ("mAP50", "mAP50_95", "moLRP_Score", "uLRP_Score_050"):
+                fold_diffs = {
+                    vid: round(float(lovo_by_model[a][vid][m_key]) - float(lovo_by_model[b][vid][m_key]), 3)
+                    for vid in video_ids
+                }
+                vals = list(fold_diffs.values())
+                worst_vid = min(fold_diffs, key=fold_diffs.get)
+                lovo_summary[m_key] = {
+                    "min_diff": round(float(min(vals)), 3),
+                    "max_diff": round(float(max(vals)), 3),
+                    "mean_diff": round(float(np.mean(vals)), 3),
+                    "folds_a_ahead": int(sum(1 for x in vals if x > 0.0)),
+                    "n_folds": len(vals),
+                    "worst_dropped_video": worst_vid,
+                    "fold_diffs": fold_diffs,
+                }
+        pairwise_video[pk] = {
+            "sign_flip": sign_flip,
+            "lovo": lovo_summary,
+        }
+
+    summary_payload = {
+        "n_videos": len(video_ids),
+        "video_ids": video_ids,
+        "lovo_by_model": lovo_by_model,
+        "pairwise": pairwise_video,
+    }
+    return per_video_rows, summary_payload
 
 
 # ---------------------------------------------------------------------------
@@ -7712,7 +8203,12 @@ def run_paired_bootstrap(
 def save_fig1_lrp_vru(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path: Path) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(20, 5.8), sharex=True)
     x = np.arange(len(SLICE_ORDER))
-    xlabels = [SLICE_LABELS[s] for s in SLICE_ORDER]
+    slice_labels = _format_slice_labels(results, specs[0].key)
+    xlabels = [slice_labels[s] for s in SLICE_ORDER]
+    meta = results.get("meta", {})
+    n_total = int(meta.get("n_eval_frames", meta.get("n_val_frames", 0)))
+    n_seq = int(meta.get("n_sequences", 0))
+    split_lbl = str(meta.get("split_display", "Eval"))
 
     panels = [
         ("all_8", "moLRP_Score", "All 8 Classes — Optimal LRP-Score (moLRP, ↑)"),
@@ -7723,20 +8219,22 @@ def save_fig1_lrp_vru(results: Dict[str, Any], specs: Sequence[ModelSpec], out_p
     for ax, (grp, key, title) in zip(axes, panels):
         for sp in specs:
             ys = [results["slices"][s][sp.key][grp]["lrp"][key] for s in SLICE_ORDER]
-            lw = 2.6 if sp.key in ("8bit_jpg", "v5_1", "v5_2", "v5_2_2", "v5_2_2_cd", "v6_0", "v6_0_lrp") else 1.4
-            ls = "--" if sp.key in ("8bit_jpg", "8bit_minmax") else "-"
-            alpha = 0.95 if lw > 2.0 else 0.72
+            lw, ls, alpha = _model_plot_style(sp)
             ax.plot(x, ys, marker="o", markersize=4.5, lw=lw, ls=ls, color=sp.color, alpha=alpha, label=sp.label)
         ax.set_title(title, fontsize=11, fontweight="bold")
         ax.set_xticks(x)
-        ax.set_xticklabels(xlabels, fontsize=8.5)
+        ax.set_xticklabels(xlabels, fontsize=7.8)
         ax.set_ylabel("LRP-Score (0–100)")
         ax.grid(alpha=0.25)
 
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=min(5, len(specs)), fontsize=8.5, frameon=True)
-    fig.suptitle("TermalHDR — Peer-Reviewed LRP-Score Across 7 Dynamic-Range Slices (1,465 Val Frames)", fontsize=13, fontweight="bold")
-    plt.tight_layout(rect=[0, 0.11, 1, 0.94])
+    fig.legend(handles, labels, loc="lower center", ncol=min(4, len(specs)), fontsize=8.5, frameon=True)
+    fig.suptitle(
+        f"TermalHDR — Peer-Reviewed LRP-Score Across 7 Dynamic-Range Slices ({n_total:,} {split_lbl} Frames, {n_seq} Videos)",
+        fontsize=13,
+        fontweight="bold",
+    )
+    plt.tight_layout(rect=[0, 0.12, 1, 0.94])
     plt.savefig(out_path, dpi=180)
     plt.close(fig)
 
@@ -7745,8 +8243,12 @@ def save_fig2_tide(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path
     fig, axes = plt.subplots(1, 2, figsize=(18, 6.2))
     model_labels = [sp.key for sp in specs]
     x = np.arange(len(specs))
+    meta = results.get("meta", {})
+    n_total = int(meta.get("n_eval_frames", meta.get("n_val_frames", 0)))
+    n_seq = int(meta.get("n_sequences", 0))
+    split_lbl = str(meta.get("split_display", "Eval"))
 
-    # Left: TIDE dAP (all_val)
+    # Left: TIDE-style FP-suppression dAP (all_val)
     err_order = [("dAP_BG", "BG (Hayalet)", "#ef4444"), ("dAP_LOC", "LOC (Kayık Kutu)", "#f59e0b"),
                  ("dAP_CLS", "CLS (Yanlış Sınıf)", "#8b5cf6"), ("dAP_BOTH", "BOTH", "#ec4899"),
                  ("dAP_DUP", "DUP (Çift Kutu)", "#06b6d4"), ("dAP_MISS", "MISS (Kaçırma)", "#64748b")]
@@ -7755,7 +8257,7 @@ def save_fig2_tide(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path
         vals = np.array([results["slices"]["all_val"][sp.key]["all_8"]["tide"]["dAP"][k] for sp in specs])
         axes[0].bar(x, vals, bottom=bottom, label=lbl, color=col, alpha=0.9)
         bottom += vals
-    axes[0].set_title("TIDE ΔAP Error Attribution (all_val, 8 Classes)", fontsize=11, fontweight="bold")
+    axes[0].set_title(f"TIDE-Style FP-Suppression ΔAP Attribution (All {split_lbl}, 8 Classes)", fontsize=11, fontweight="bold")
     axes[0].set_xticks(x)
     axes[0].set_xticklabels(model_labels, rotation=25, ha="right", fontsize=9)
     axes[0].set_ylabel("ΔAP@0.50 (puan)")
@@ -7770,8 +8272,9 @@ def save_fig2_tide(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path
         vals = np.array([results["slices"]["all_val"][sp.key]["all_8"]["tide"]["tide_lite_050"][k] for sp in specs])
         axes[1].bar(x, vals, bottom=bottom2, label=lbl, color=col, alpha=0.9)
         bottom2 += vals
+    ymax_pad = max(float(np.max(bottom2)), 1.0) * 0.015
     for i, tot in enumerate(bottom2):
-        axes[1].text(i, tot + max(bottom2) * 0.015, f"{int(tot):,}", ha="center", va="bottom", fontsize=8, fontweight="bold")
+        axes[1].text(i, tot + ymax_pad, f"{int(tot):,}", ha="center", va="bottom", fontsize=8, fontweight="bold")
     axes[1].set_title("Operational False Positives by Root Cause (TIDE-Lite @ conf≥0.50, ↓)", fontsize=11, fontweight="bold")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(model_labels, rotation=25, ha="right", fontsize=9)
@@ -7779,7 +8282,11 @@ def save_fig2_tide(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path
     axes[1].grid(axis="y", alpha=0.25)
     axes[1].legend(fontsize=8.5, loc="upper right")
 
-    fig.suptitle("TIDE Root-Cause Error Breakdown (Bolya et al., ECCV 2020) — 1,465 Val Frames", fontsize=13, fontweight="bold")
+    fig.suptitle(
+        f"TIDE-Style FP-Suppression Error Breakdown — {n_total:,} {split_lbl} Frames ({n_seq} Videos)",
+        fontsize=13,
+        fontweight="bold",
+    )
     plt.tight_layout(rect=[0, 0, 1, 0.94])
     plt.savefig(out_path, dpi=180)
     plt.close(fig)
@@ -7787,20 +8294,27 @@ def save_fig2_tide(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path
 
 def save_fig3_vru_fppi(results: Dict[str, Any], specs: Sequence[ModelSpec], out_path: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(16, 6.0))
+    meta = results.get("meta", {})
+    n_total = int(meta.get("n_eval_frames", meta.get("n_val_frames", 0)))
+    n_seq = int(meta.get("n_sequences", 0))
+    split_lbl = str(meta.get("split_display", "Eval"))
+    n_rob = int(results["slices"]["robust_hdr_top20"][specs[0].key]["all_8"]["frames"])
     panels = [
-        ("all_val", "person", "All Val — Pedestrian (person) Miss Rate vs FPPI"),
-        ("robust_hdr_top20", "vru", "Robust HDR Top 20% — VRU (person/bike/motor) Miss Rate vs FPPI"),
+        ("all_val", "person", f"All {split_lbl} ({n_total:,} Frames) — Pedestrian (person) Miss Rate vs FPPI"),
+        ("robust_hdr_top20", "vru", f"Robust HDR Top 20% ({n_rob:,} Frames) — VRU Miss Rate vs FPPI"),
     ]
     for ax, (sl, key, title) in zip(axes, panels):
         for sp in specs:
             d = results["slices"][sl][sp.key]["adas_lamr"][key]
-            lw = 2.5 if sp.key in ("8bit_jpg", "v5_1", "v5_2", "v5_2_2", "v5_2_2_cd", "v6_0", "v6_0_lrp") else 1.3
-            ls = "--" if sp.key in ("8bit_jpg", "8bit_minmax") else "-"
+            if not d.get("plot_fppi"):
+                continue
+            lw, ls, alpha = _model_plot_style(sp)
             ax.loglog(
                 d["plot_fppi"],
                 np.maximum(d["plot_mr"], 1e-3),
                 lw=lw,
                 ls=ls,
+                alpha=alpha,
                 color=sp.color,
                 label=f"{sp.key} (MR⁻²={d['LAMR_pct']:.2f}%)",
             )
@@ -7812,7 +8326,11 @@ def save_fig3_vru_fppi(results: Dict[str, Any], specs: Sequence[ModelSpec], out_
         ax.grid(True, which="both", alpha=0.25)
         ax.legend(fontsize=8, loc="lower left")
 
-    fig.suptitle("ADAS Safety Curve — Log-Average Miss Rate MR⁻² (Dollar et al., IEEE TPAMI 2012)", fontsize=13, fontweight="bold")
+    fig.suptitle(
+        f"ADAS Safety Curve — FLIR-Adapted Log-Average Miss Rate MR⁻² ({n_total:,} {split_lbl} Frames, {n_seq} Videos)",
+        fontsize=13,
+        fontweight="bold",
+    )
     plt.tight_layout(rect=[0, 0, 1, 0.94])
     plt.savefig(out_path, dpi=180)
     plt.close(fig)
@@ -7822,6 +8340,9 @@ def save_fig4_bootstrap(results: Dict[str, Any], out_path: Path) -> None:
     boot = results.get("bootstrap", {})
     if not boot:
         return
+    meta = results.get("meta", {})
+    n_boot = int(meta.get("boot_iters", 1000))
+    unit_lbl = str(meta.get("primary_bootstrap_unit", "cluster"))
     pairs = list(boot.keys())
     slices = ["all_val", "robust_hdr_top20", "high_dr_top20", "hotspot_top10"]
     ncols = min(4, len(pairs))
@@ -7839,11 +8360,19 @@ def save_fig4_bootstrap(results: Dict[str, Any], out_path: Path) -> None:
             d1 = boot[pair_key][s]["all_8"]["d_uLRP_Score_050"]
             d2 = boot[pair_key][s]["all_8"]["d_Micro_F1_050"]
             diffs_lrp.append(d1["diff"])
-            err_lo_lrp.append(d1["diff"] - d1["ci95_lo"])
-            err_hi_lrp.append(d1["ci95_hi"] - d1["diff"])
+            if d1["ci95_lo"] is None or d1["ci95_hi"] is None:
+                err_lo_lrp.append(0.0)
+                err_hi_lrp.append(0.0)
+            else:
+                err_lo_lrp.append(max(0.0, d1["diff"] - d1["ci95_lo"]))
+                err_hi_lrp.append(max(0.0, d1["ci95_hi"] - d1["diff"]))
             diffs_f1.append(d2["diff"])
-            err_lo_f1.append(d2["diff"] - d2["ci95_lo"])
-            err_hi_f1.append(d2["ci95_hi"] - d2["diff"])
+            if d2["ci95_lo"] is None or d2["ci95_hi"] is None:
+                err_lo_f1.append(0.0)
+                err_hi_f1.append(0.0)
+            else:
+                err_lo_f1.append(max(0.0, d2["diff"] - d2["ci95_lo"]))
+                err_hi_f1.append(max(0.0, d2["ci95_hi"] - d2["diff"]))
 
         ax.axvline(0.0, color="#334155", ls="--", lw=1.2)
         ax.errorbar(diffs_lrp, y_pos - 0.14, xerr=[err_lo_lrp, err_hi_lrp], fmt="o", color="#dc2626", capsize=4, lw=2, label="ΔμLRP-Score@0.50")
@@ -7851,12 +8380,16 @@ def save_fig4_bootstrap(results: Dict[str, Any], out_path: Path) -> None:
         ax.set_yticks(y_pos)
         ax.set_yticklabels(slices, fontsize=9.5)
         ax.set_xlabel("Fark (puan, >0 ilk model lehine)")
-        ax.set_title(pair_key.replace("_vs_", " vs "), fontsize=11, fontweight="bold")
+        ax.set_title(pair_key.replace("_vs_", " vs "), fontsize=10.5, fontweight="bold")
         ax.grid(axis="x", alpha=0.25)
-        ax.legend(fontsize=8.5, loc="lower right")
+        ax.legend(fontsize=8.0, loc="lower right")
 
-    fig.suptitle("Paired Bootstrap 95% Confidence Intervals (B = 1,000 Frames Resampling)", fontsize=13, fontweight="bold")
-    plt.tight_layout(rect=[0, 0, 1, 0.93])
+    fig.suptitle(
+        f"Paired Bootstrap 95% Confidence Intervals (B = {n_boot:,}, Resampling Unit: {unit_lbl})",
+        fontsize=13,
+        fontweight="bold",
+    )
+    plt.tight_layout(rect=[0, 0, 1, 0.94])
     plt.savefig(out_path, dpi=180)
     plt.close(fig)
 
@@ -7865,21 +8398,33 @@ def save_fig5_coco_scale(results: Dict[str, Any], specs: Sequence[ModelSpec], ou
     fig, axes = plt.subplots(1, 2, figsize=(16, 5.6), sharey=True)
     x = np.arange(len(specs))
     w = 0.26
-    for ax, (sl, title) in zip(axes, [("all_val", "All Val (1,465 Frames)"), ("robust_hdr_top20", "Robust HDR Top 20% (293 Frames)")]):
+    meta = results.get("meta", {})
+    n_total = int(meta.get("n_eval_frames", meta.get("n_val_frames", 0)))
+    split_lbl = str(meta.get("split_display", "Eval"))
+    n_rob = int(results["slices"]["robust_hdr_top20"][specs[0].key]["all_8"]["frames"])
+    panel_specs = [
+        ("all_val", f"All {split_lbl} ({n_total:,} Frames)"),
+        ("robust_hdr_top20", f"Robust HDR Top 20% ({n_rob:,} Frames)"),
+    ]
+    for ax, (sl, title) in zip(axes, panel_specs):
         s_vals = [results["slices"][sl][sp.key]["all_8"]["coco_scale"]["AP50_S"] for sp in specs]
         m_vals = [results["slices"][sl][sp.key]["all_8"]["coco_scale"]["AP50_M"] for sp in specs]
         l_vals = [results["slices"][sl][sp.key]["all_8"]["coco_scale"]["AP50_L"] for sp in specs]
         ax.bar(x - w, s_vals, width=w, color="#0ea5e9", label="Small (<32² px)")
         ax.bar(x, m_vals, width=w, color="#f59e0b", label="Medium (32²–96² px)")
         ax.bar(x + w, l_vals, width=w, color="#10b981", label="Large (>96² px)")
-        ax.set_title(f"COCO Scale Breakdown AP@0.50 — {title}", fontsize=11, fontweight="bold")
+        ax.set_title(f"COCO-Style Scale AP@0.50 — {title}", fontsize=11, fontweight="bold")
         ax.set_xticks(x)
         ax.set_xticklabels([sp.key for sp in specs], rotation=25, ha="right", fontsize=9)
         ax.set_ylabel("AP@0.50 (%)")
         ax.grid(axis="y", alpha=0.25)
         ax.legend(fontsize=8.5)
 
-    fig.suptitle("COCO Object-Scale AP@0.50 Breakdown (Lin et al., ECCV 2014)", fontsize=13, fontweight="bold")
+    fig.suptitle(
+        f"101-Point COCO-Style Object-Scale AP@0.50 Breakdown ({n_total:,} {split_lbl} Frames)",
+        fontsize=13,
+        fontweight="bold",
+    )
     plt.tight_layout(rect=[0, 0, 1, 0.93])
     plt.savefig(out_path, dpi=180)
     plt.close(fig)
@@ -7955,15 +8500,52 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
         w.writeheader()
         w.writerows(rows)
 
+    if results.get("per_video_rows"):
+        pv_csv = out_dir / "per_video_summary.csv"
+        pv_rows = results["per_video_rows"]
+        with pv_csv.open("w", newline="", encoding="utf-8") as f:
+            pw = csv.DictWriter(f, fieldnames=list(pv_rows[0].keys()))
+            pw.writeheader()
+            pw.writerows(pv_rows)
+
+    meta = results.get("meta", {})
+    n_total = int(meta.get("n_eval_frames", meta.get("n_val_frames", 0)))
+    n_empty = int(meta.get("n_empty_frames", 0))
+    n_seq = int(meta.get("n_sequences", 0))
+    split_lbl = str(meta.get("split_display", "Eval"))
+    n_rob = int(results["slices"]["robust_hdr_top20"][specs[0].key]["all_8"]["frames"])
+    n_boot = int(meta.get("boot_iters", 1000))
+    unit_lbl = str(meta.get("primary_bootstrap_unit", "sequence"))
+
+    def _fmt_boot_row(pair_key: str, sl: str, grp_entry: Dict[str, Any]) -> str:
+        u = grp_entry.get("bootstrap_unit", unit_lbl)
+        nc = grp_entry.get("n_clusters", 0)
+        d1 = grp_entry["d_uLRP_Score_050"]
+        d2 = grp_entry["d_Micro_F1_050"]
+        if grp_entry.get("insufficient_clusters") or d1["ci95_lo"] is None:
+            return (
+                f"| `{pair_key}` | `{sl}` | `{u}` (`n={nc}`) | "
+                f"{d1['diff']:+.3f} [N/A: <2 küme] | N/A | **UYARI (<2 küme)** | "
+                f"{d2['diff']:+.3f} [N/A: <2 küme] |"
+            )
+        sig = "EVET" if d1["significant_95"] else "HAYIR"
+        return (
+            f"| `{pair_key}` | `{sl}` | `{u}` (`n={nc}`) | "
+            f"{d1['diff']:+.3f} [{d1['ci95_lo']:+.3f}, {d1['ci95_hi']:+.3f}] | "
+            f"{d1['p_value']:.4f} | **{sig}** | "
+            f"{d2['diff']:+.3f} [{d2['ci95_lo']:+.3f}, {d2['ci95_hi']:+.3f}] |"
+        )
+
     # Markdown report
     md_lines = [
-        "# TermalHDR — Final Literatür Değerlendirme Raporu (1,465 Doğrulama Karesi)",
+        f"# TermalHDR — Final Literatür Değerlendirme Raporu (`{split_lbl}`: {n_total:,} Kare, {n_seq} Video)",
         "",
         f"- **Üretim Tarihi:** `{time.strftime('%Y-%m-%d %H:%M:%S')}`",
+        f"- **Bölünme ve Bütünlük:** `{meta.get('eval_split', 'auto')}` (`{n_total:,}` ortak kare, `{n_empty}` boş GT karesi dahil `skip_empty={meta.get('skip_empty', False)}`, `{n_seq}` ayrık video sekansı)",
         f"- **Değerlendirilen Model Sayısı:** `{len(specs)}` (`{', '.join(sp.key for sp in specs)}`)",
-        "- **Standartlar:** LRP (ECCV 2018 / TPAMI 2021), TIDE (ECCV 2020), Caltech/KAIST MR⁻² (TPAMI 2012), COCO AP_S/M/L (ECCV 2014), Paired Bootstrap (B=1,000).",
+        "- **Metrik Tanımları:** 101-noktalı COCO-stili AP (maskeli GT eşleştirmeli), LRP (Oksuz et al., ECCV 2018 / TPAMI 2021), TIDE-benzeri (FP-Suppression ΔAP), FLIR-uyarlı MR⁻² (`[10⁻², 10⁰]` FPPI, ignore/reasonable alt kümesiz), Video-Kümeli & Zaman-Bloklu Eşleştirilmiş Bootstrap.",
         "",
-        "## 1. Ana Karşılaştırma Tablosu — `all_val` (1,465 Kare, 8 Sınıf)",
+        f"## 1. Ana Karşılaştırma Tablosu — `all_val` ({n_total:,} Kare, {n_seq} Video, 8 Sınıf)",
         "",
         "| Model | mAP@0.5 | mAP@0.5:0.95 | moLRP-Score (↑) | μLRP@0.50 (↑) | VRU μLRP (↑) | person MR⁻² (↓) | FP@0.50 (↓) | BG@0.50 (↓) | AP_S |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -7977,7 +8559,7 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
 
     md_lines += [
         "",
-        "## 2. Yüksek Dinamik Aralık — `robust_hdr_top20` (293 Kare, 8 Sınıf)",
+        f"## 2. Yüksek Dinamik Aralık — `robust_hdr_top20` ({n_rob:,} Kare, 8 Sınıf)",
         "",
         "| Model | mAP@0.5 | mAP@0.5:0.95 | moLRP-Score (↑) | μLRP@0.50 (↑) | VRU μLRP (↑) | person MR⁻² (↓) | FP@0.50 (↓) | BG@0.50 (↓) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -7989,26 +8571,83 @@ def write_summary_outputs(results: Dict[str, Any], specs: Sequence[ModelSpec], o
             f"{r['person_LAMR_pct']:.2f}% | {r['FP_050']:,} | {r['Lite050_BG']:,} |"
         )
 
-    md_lines += [
-        "",
-        "## 3. Eşleştirilmiş Bootstrap İstatistiksel Anlamlılık (`B = 1,000`, `%95 CI`)",
-        "",
-        "| Karşılaştırma | Dilim | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: |",
-    ]
-    for pair_key, sl_map in results.get("bootstrap", {}).items():
-        for sl, grp_map in sl_map.items():
-            d1 = grp_map["all_8"]["d_uLRP_Score_050"]
-            d2 = grp_map["all_8"]["d_Micro_F1_050"]
-            sig = "EVET" if d1["significant_95"] else "HAYIR"
+    # DR slice video distribution
+    sv_dist = results.get("slice_video_distribution", {})
+    if sv_dist:
+        md_lines += [
+            "",
+            "## 3. DR Dilimlerinin Video Sekansı Dağılımı",
+            "",
+            "| Dilim | Toplam Kare | Video Sayısı | Video Kırılımı (`video_id: kare (%)`) |",
+            "| :--- | ---: | :---: | :--- |",
+        ]
+        for sl in ("all_val", "robust_hdr_top20", "high_dr_top20", "hotspot_top10"):
+            if sl not in sv_dist:
+                continue
+            info = sv_dist[sl]
+            v_str = ", ".join(f"`{v['video_id']}`: {v['frames']} ({v['pct_of_slice']:.1f}%)" for v in info["videos"])
             md_lines.append(
-                f"| `{pair_key}` | `{sl}` | {d1['diff']:+.3f} [{d1['ci95_lo']:+.3f}, {d1['ci95_hi']:+.3f}] | "
-                f"{d1['p_value']:.4f} | **{sig}** | {d2['diff']:+.3f} [{d2['ci95_lo']:+.3f}, {d2['ci95_hi']:+.3f}] |"
+                f"| `{sl}` | {info['total_frames']:,} | {info['n_videos_present']}/{info['n_videos_total']} | {v_str} |"
             )
+
+    # Video-level sign-flip & LOVO summary
+    va = results.get("video_analysis", {})
+    if va and va.get("pairwise"):
+        md_lines += [
+            "",
+            f"## 4. Video-Düzeyi Exact Sign-Flip & Leave-One-Video-Out (`n = {va.get('n_videos', 0)}` Video)",
+            "",
+            "| Karşılaştırma | Metrik | Önde Video (`K/V`) | Ort. Video Farkı | Exact Sign-Flip `p` | LOVO `[min, max]` Fark | En Kritik Video |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :--- |",
+        ]
+        for pk, pdata in va["pairwise"].items():
+            sf_map = pdata.get("sign_flip", {})
+            lv_map = pdata.get("lovo", {})
+            for mk in ("mAP50", "mAP50_95", "moLRP_Score", "uLRP_Score_050"):
+                if mk not in sf_map:
+                    continue
+                sf = sf_map[mk]
+                p_txt = f"{sf['p_value']:.5f}" if sf.get("p_value") is not None else "N/A"
+                if mk in lv_map:
+                    lv = lv_map[mk]
+                    lv_txt = f"[{lv['min_diff']:+.3f}, {lv['max_diff']:+.3f}] ({lv['folds_a_ahead']}/{lv['n_folds']})"
+                    wv_txt = f"`{lv['worst_dropped_video']}`"
+                else:
+                    lv_txt = "N/A"
+                    wv_txt = "-"
+                md_lines.append(
+                    f"| `{pk}` | `{mk}` | **{sf.get('wins_a', 0)}/{sf.get('n_videos', 0)}** "
+                    f"(tie={sf.get('ties', 0)}) | {sf.get('mean_diff', 0.0):+.3f} | {p_txt} | {lv_txt} | {wv_txt} |"
+                )
 
     md_lines += [
         "",
-        "## 4. Üretilen Grafikler",
+        f"## 5. Birincil Eşleştirilmiş Bootstrap (`B = {n_boot:,}`, Birim: `{unit_lbl}`, `%95 CI`)",
+        "",
+        "| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: |",
+    ]
+    for pair_key, sl_map in results.get("bootstrap", {}).items():
+        for sl, grp_map in sl_map.items():
+            md_lines.append(_fmt_boot_row(pair_key, sl, grp_map["all_8"]))
+
+    if results.get("bootstrap_time_block"):
+        blk_sz = meta.get("time_block_size", 125)
+        md_lines += [
+            "",
+            f"## 6. Zaman-Bloklu Eşleştirilmiş Bootstrap (`B = {n_boot:,}`, Blok Boyutu: `~{blk_sz}` Ardışık Kare)",
+            "",
+            "| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |",
+            "| :--- | :--- | :--- | :---: | :---: | :---: | :---: |",
+        ]
+        for pair_key, sl_map in results["bootstrap_time_block"].items():
+            for sl, grp_map in sl_map.items():
+                md_lines.append(_fmt_boot_row(pair_key, sl, grp_map["all_8"]))
+
+    md_lines += [
+        "",
+        "## 7. Üretilen Dosyalar ve Grafikler",
+        "- `final_literature_summary.csv` & `per_video_summary.csv`",
         "- `fig1_lrp_vru_7slices.png`",
         "- `fig2_tide_error_breakdown.png`",
         "- `fig3_vru_fppi_missrate.png`",
@@ -8049,7 +8688,13 @@ def main() -> None:
         help="Model registry ('official' = clean leak-free 50ep models; 'legacy' = Phase 1 13+ models)",
     )
     parser.add_argument("--sequence-bootstrap", action="store_true", help="Cluster paired bootstrap by video sequence")
+    parser.add_argument("--block-size", type=int, default=125, help="Contiguous frame block size for time-blocked bootstrap")
+    parser.add_argument("--skip-empty", action="store_true", help="Skip 0-GT frames (default False: evaluate all frames incl. empty)")
     args = parser.parse_args()
+
+    skip_empty = bool(args.skip_empty)
+    if args.eval_split == "test" and skip_empty:
+        raise ValueError("--skip-empty is forbidden when --eval-split test; all 3,749 frames must be evaluated.")
 
     out_dir: Path = args.out_dir
     cache_dir = out_dir / "predictions_cache"
@@ -8068,29 +8713,63 @@ def main() -> None:
                     registry.append(sp)
         else:
             registry = get_model_registry()
+
         if args.models.strip().lower() == "all":
             specs: List[ModelSpec] = []
             for sp in registry:
                 ckpt_p = args.drive_out / sp.ckpt_rel
                 cfg_p = REPO_ROOT / sp.config_rel
-                if sp.optional and (not ckpt_p.exists() or not cfg_p.exists()):
-                    continue
+                local_cache = cache_dir / f"{sp.key}.pt"
+                has_weights = ckpt_p.exists() or (args.stage_b_only and local_cache.exists())
+                if not cfg_p.exists() or not has_weights:
+                    if args.registry == "official":
+                        missing_target = cfg_p if not cfg_p.exists() else ckpt_p
+                        raise FileNotFoundError(
+                            f"Official registry model '{sp.key}' missing required file: {missing_target}"
+                        )
+                    if sp.optional or args.registry == "all":
+                        continue
+                    missing_target = cfg_p if not cfg_p.exists() else ckpt_p
+                    raise FileNotFoundError(f"Required model '{sp.key}' missing file: {missing_target}")
                 specs.append(sp)
         else:
             req = [x.strip() for x in args.models.split(",") if x.strip()]
             by_key = {sp.key: sp for sp in registry}
-            specs = [by_key[k] for k in req]
+            unknown = [k for k in req if k not in by_key]
+            if unknown:
+                raise KeyError(f"Unknown model key(s) {unknown} for registry='{args.registry}'")
+            specs = []
+            for k in req:
+                sp = by_key[k]
+                ckpt_p = args.drive_out / sp.ckpt_rel
+                cfg_p = REPO_ROOT / sp.config_rel
+                local_cache = cache_dir / f"{sp.key}.pt"
+                if not cfg_p.exists():
+                    raise FileNotFoundError(f"Config not found for '{sp.key}': {cfg_p}")
+                if not ckpt_p.exists() and not (args.stage_b_only and local_cache.exists()):
+                    raise FileNotFoundError(f"Checkpoint not found for '{sp.key}': {ckpt_p}")
+                specs.append(sp)
+
+        if not specs:
+            raise RuntimeError(f"No active models resolved for registry='{args.registry}', models='{args.models}'.")
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         logger.log(f"=== TermalHDR Final Literature Eval START | Device={device} | Models={len(specs)} ===")
         logger.log(f"Models: {', '.join(sp.key for sp in specs)}")
         logger.log(f"OutDir: {out_dir}")
 
-        # Build exact deterministic 1,465-frame validation split (same as eval_high_dr.py)
-        base_cfg = yaml.safe_load((REPO_ROOT / "configs" / "v51_resnet50.yaml").read_text(encoding="utf-8"))
+        # Read seed & target_classes from first active ModelSpec config (not hardcoded v51_resnet50.yaml)
+        base_cfg_path = REPO_ROOT / specs[0].config_rel
+        base_cfg = yaml.safe_load(base_cfg_path.read_text(encoding="utf-8"))
         seed = int(base_cfg.get("project", {}).get("seed", 42))
         target_classes = base_cfg.get("data", {}).get("target_classes")
         splits = discover_flir_splits(args.data_root)
+        if args.eval_split == "auto":
+            resolved_split = "val" if "val" in splits else "train_holdout"
+        else:
+            resolved_split = args.eval_split
+        split_display = {"val": "Val", "test": "Test", "train_holdout": "Holdout"}.get(resolved_split, resolved_split)
+
         variants_needed = list(dict.fromkeys(sp.variant for sp in specs))
         val_ds_map, val_samples_map, class_names = _build_aligned_val_datasets(
             splits,
@@ -8100,25 +8779,34 @@ def main() -> None:
             max_val=args.max_val,
             split_mode=args.split_mode,
             eval_split=args.eval_split,
+            skip_empty=skip_empty,
         )
         val_16_samples = val_samples_map.get("hdr_irnet") or val_samples_map["_16bit_ref"]
         id_to_seq = {int(s["image_id"]): extract_video_sequence_id(str(s.get("file_name", ""))) for s in val_16_samples}
+        id_to_block = build_time_block_ids(val_16_samples, block_size=args.block_size)
         expected_ids = {int(s["image_id"]) for s in val_16_samples}
+        n_empty_frames = sum(1 for s in val_16_samples if len(s.get("objects", [])) == 0)
         logger.log(
-            f"Eval split ({args.eval_split}) ready: {len(expected_ids)} frames "
-            f"({len(set(id_to_seq.values()))} sequences) | classes={class_names}"
+            f"Eval split (arg={args.eval_split}, resolved={resolved_split}, skip_empty={skip_empty}) ready: "
+            f"{len(expected_ids)} frames ({n_empty_frames} empty frames, {len(set(id_to_seq.values()))} sequences, "
+            f"{len(set(id_to_block.values()))} time-blocks @ ~{args.block_size}f) | classes={class_names}"
         )
+        if args.eval_split == "test":
+            assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8, (
+                f"Official video_thermal_test integrity check failed: expected 3749 frames and 8 videos, "
+                f"got {len(expected_ids)} frames and {len(set(id_to_seq.values()))} videos."
+            )
 
-        # DR stats & 7 slices (reuse val_dr_stats.csv if full 1,465 split matches)
+        # DR stats & 7 slices (reuse local split dr_stats.csv or DEFAULT_DR_CSV only when exact IDs match)
+        local_dr_csv = out_dir / f"dr_stats_{resolved_split}.csv"
         dr_rows: Optional[List[Dict[str, Any]]] = None
-        if args.max_val is None and DEFAULT_DR_CSV.exists():
-            with DEFAULT_DR_CSV.open("r", encoding="utf-8") as f:
-                loaded_rows = list(csv.DictReader(f))
-            loaded_ids = {int(r["image_id"]) for r in loaded_rows}
-            if loaded_ids == expected_ids:
-                dr_rows = []
-                for r in loaded_rows:
-                    dr_rows.append(
+        for cand_csv in (local_dr_csv, DEFAULT_DR_CSV):
+            if args.max_val is None and cand_csv.exists():
+                with cand_csv.open("r", encoding="utf-8") as f:
+                    loaded_rows = list(csv.DictReader(f))
+                loaded_ids = {int(r["image_id"]) for r in loaded_rows}
+                if loaded_ids == expected_ids:
+                    dr_rows = [
                         {
                             "val_pos": int(r["val_pos"]),
                             "image_id": int(r["image_id"]),
@@ -8127,64 +8815,128 @@ def main() -> None:
                             "dr_bits": float(r["dr_bits"]),
                             "dr_robust": float(r["dr_robust"]),
                             "hotspot_ratio": float(r["hotspot_ratio"]),
+                            "num_gt_boxes": int(r.get("num_gt_boxes", 0)),
                         }
-                    )
-                logger.log(f"Reused DR stats from {DEFAULT_DR_CSV.name} ({len(dr_rows)} frames)")
+                        for r in loaded_rows
+                    ]
+                    logger.log(f"Reused DR stats from {cand_csv.name} ({len(dr_rows)} frames)")
+                    break
         if dr_rows is None:
             logger.log("Computing 16-bit DR stats from raw TIFFs...")
             dr_rows = compute_val_dr_stats(val_16_samples)
+            if dr_rows:
+                with local_dr_csv.open("w", newline="", encoding="utf-8") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(dr_rows[0].keys()))
+                    writer.writeheader()
+                    writer.writerows(dr_rows)
 
         slices, cutoffs = build_dr_slices(dr_rows)
+        slice_video_dist = compute_slice_video_distribution(slices, id_to_seq)
         for s in SLICE_ORDER:
-            logger.log(f"  Slice {s:<20s}: {len(slices[s]):4d} frames")
+            v_info = slice_video_dist[s]
+            top_v = ", ".join(
+                f"{v['video_id']}:{v['frames']}({v['pct_of_slice']:.1f}%)" for v in v_info["videos"]
+            )
+            logger.log(
+                f"  Slice {s:<20s}: {len(slices[s]):4d} frames across "
+                f"{v_info['n_videos_present']}/{v_info['n_videos_total']} videos [{top_v}]"
+            )
 
         # -------------------------------------------------------------------
-        # STAGE A: Prediction Cache Generation / Reuse (Crash-Safe Per Model)
+        # STAGE A: Prediction Cache Generation / Reuse (Verified SHA256 + Split + skip_empty)
         # -------------------------------------------------------------------
         preds_all: Dict[str, Dict[int, Dict[str, np.ndarray]]] = {}
         gts_ref: Dict[int, Dict[str, np.ndarray]] = {}
         fps_map: Dict[str, float] = {}
+        sha_map: Dict[str, str] = {}
+
+        def _is_valid_cache(cached_obj: Any, expected_sha: Optional[str]) -> bool:
+            if not isinstance(cached_obj, dict):
+                return False
+            c_preds = cached_obj.get("preds_by_id")
+            c_gts = cached_obj.get("gts_by_id")
+            c_meta = cached_obj.get("meta")
+            if not isinstance(c_preds, dict) or not isinstance(c_gts, dict) or not isinstance(c_meta, dict):
+                return False
+            if set(c_preds.keys()) != expected_ids or set(c_gts.keys()) != expected_ids:
+                return False
+            if c_meta.get("split") != resolved_split and c_meta.get("split") != args.eval_split:
+                return False
+            if c_meta.get("skip_empty") is not skip_empty:
+                return False
+            if expected_sha is not None and c_meta.get("ckpt_sha256") != expected_sha:
+                return False
+            return True
 
         for idx, sp in enumerate(specs, start=1):
             local_cache = cache_dir / f"{sp.key}.pt"
+            ckpt_p = args.drive_out / sp.ckpt_rel
+            ckpt_sha: Optional[str] = _sha256_file(ckpt_p) if ckpt_p.exists() else None
+            if ckpt_sha is not None:
+                logger.log(f"[{idx}/{len(specs)}] {sp.key:<16s} | ckpt={sp.ckpt_rel} | sha256={ckpt_sha}")
             loaded = False
 
             if not args.force_infer and local_cache.exists():
                 cached = torch.load(local_cache, map_location="cpu", weights_only=False)
-                if set(cached["preds_by_id"].keys()) == expected_ids:
+                if _is_valid_cache(cached, ckpt_sha):
                     preds_all[sp.key] = cached["preds_by_id"]
                     gts_ref = cached["gts_by_id"]
                     fps_map[sp.key] = float(cached.get("fps", 0.0))
-                    logger.log(f"[{idx}/{len(specs)}] {sp.key:<12s} | LOCAL CACHE HIT ({len(expected_ids)} frames)")
+                    sha_map[sp.key] = ckpt_sha or str(cached["meta"].get("ckpt_sha256", "unknown"))
+                    logger.log(
+                        f"[{idx}/{len(specs)}] {sp.key:<16s} | VERIFIED LOCAL CACHE HIT "
+                        f"({len(expected_ids)} frames, sha256={sha_map[sp.key][:12]})"
+                    )
                     loaded = True
+                else:
+                    logger.log(
+                        f"[{idx}/{len(specs)}] {sp.key:<16s} | [WARN] Local cache rejected "
+                        f"(split/sha256/skip_empty mismatch); regenerating..."
+                    )
 
             if not loaded and not args.force_infer and sp.drive_cache_rel is not None:
                 drive_cache = args.drive_out / sp.drive_cache_rel
                 if drive_cache.exists():
                     cached = torch.load(drive_cache, map_location="cpu", weights_only=False)
-                    c_ids = set(cached["preds_by_id"].keys())
-                    if expected_ids.issubset(c_ids):
+                    if _is_valid_cache(cached, ckpt_sha):
                         sub_preds = {iid: cached["preds_by_id"][iid] for iid in expected_ids}
                         sub_gts = {iid: cached["gts_by_id"][iid] for iid in expected_ids}
                         fps_val = float(cached.get("fps", 0.0))
+                        eff_sha = ckpt_sha or str(cached["meta"].get("ckpt_sha256", "unknown"))
+                        cache_meta = {
+                            "split": resolved_split,
+                            "eval_split_arg": args.eval_split,
+                            "ckpt_sha256": eff_sha,
+                            "skip_empty": skip_empty,
+                            "n_frames": len(expected_ids),
+                        }
                         tmp_p = local_cache.with_suffix(".pt.tmp")
-                        torch.save({"preds_by_id": sub_preds, "gts_by_id": sub_gts, "fps": fps_val}, tmp_p)
+                        torch.save(
+                            {"preds_by_id": sub_preds, "gts_by_id": sub_gts, "fps": fps_val, "meta": cache_meta},
+                            tmp_p,
+                        )
                         os.replace(tmp_p, local_cache)
                         preds_all[sp.key] = sub_preds
                         gts_ref = sub_gts
                         fps_map[sp.key] = fps_val
-                        logger.log(f"[{idx}/{len(specs)}] {sp.key:<12s} | DRIVE CACHE REUSED -> {local_cache.name}")
+                        sha_map[sp.key] = eff_sha
+                        logger.log(f"[{idx}/{len(specs)}] {sp.key:<16s} | VERIFIED DRIVE CACHE REUSED -> {local_cache.name}")
                         loaded = True
 
             if not loaded:
                 if args.stage_b_only:
-                    raise FileNotFoundError(f"--stage-b-only set but cache missing for {sp.key}: {local_cache}")
+                    raise FileNotFoundError(
+                        f"--stage-b-only set but verified cache missing/invalid for {sp.key}: {local_cache}"
+                    )
                 cfg_p = REPO_ROOT / sp.config_rel
-                ckpt_p = args.drive_out / sp.ckpt_rel
                 if not ckpt_p.exists():
                     raise FileNotFoundError(f"Checkpoint not found for {sp.key}: {ckpt_p}")
+                assert ckpt_sha is not None
 
-                logger.log(f"[{idx}/{len(specs)}] {sp.key:<12s} | Running GPU inference ({ckpt_p.name})...")
+                logger.log(
+                    f"[{idx}/{len(specs)}] {sp.key:<16s} | Running GPU inference "
+                    f"({ckpt_p.name}, sha256={ckpt_sha[:12]})..."
+                )
                 t0 = time.perf_counter()
                 cfg = yaml.safe_load(cfg_p.read_text(encoding="utf-8"))
                 det_cfg = cfg.get("detector", {})
@@ -8212,15 +8964,26 @@ def main() -> None:
                     batch_size=args.batch_size,
                     score_threshold=0.05,
                 )
+                cache_meta = {
+                    "split": resolved_split,
+                    "eval_split_arg": args.eval_split,
+                    "ckpt_sha256": ckpt_sha,
+                    "skip_empty": skip_empty,
+                    "n_frames": len(expected_ids),
+                }
                 tmp_p = local_cache.with_suffix(".pt.tmp")
-                torch.save({"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps_val}, tmp_p)
+                torch.save(
+                    {"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps_val, "meta": cache_meta},
+                    tmp_p,
+                )
                 os.replace(tmp_p, local_cache)
                 preds_all[sp.key] = preds_by_id
                 gts_ref = gts_by_id
                 fps_map[sp.key] = fps_val
+                sha_map[sp.key] = ckpt_sha
                 logger.log(
-                    f"[{idx}/{len(specs)}] {sp.key:<12s} | SAVED {local_cache.name} | "
-                    f"{fps_val:.1f} FPS ({time.perf_counter() - t0:.1f}s)"
+                    f"[{idx}/{len(specs)}] {sp.key:<16s} | SAVED {local_cache.name} "
+                    f"(sha256={ckpt_sha[:12]}) | {fps_val:.1f} FPS ({time.perf_counter() - t0:.1f}s)"
                 )
                 del model
                 if device.type == "cuda":
@@ -8240,16 +9003,41 @@ def main() -> None:
         person_cid = [class_names.index("person") + 1] if "person" in class_names else []
         vru_cids = [i + 1 for i, c in enumerate(class_names) if c.lower() in VRU_CLASSES]
 
+        primary_boot_unit = "sequence" if args.sequence_bootstrap else "frame"
         results: Dict[str, Any] = {
             "meta": {
                 "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "eval_split": resolved_split,
+                "split_display": split_display,
+                "skip_empty": skip_empty,
+                "n_eval_frames": len(expected_ids),
                 "n_val_frames": len(expected_ids),
+                "n_empty_frames": n_empty_frames,
+                "n_sequences": len(set(id_to_seq.values())),
+                "n_time_blocks": len(set(id_to_block.values())),
+                "time_block_size": int(args.block_size),
+                "boot_iters": int(args.boot_iters),
+                "primary_bootstrap_unit": primary_boot_unit,
                 "class_names": class_names,
                 "cutoffs": cutoffs,
-                "models": [{"key": sp.key, "label": sp.label, "fps": round(fps_map[sp.key], 2)} for sp in specs],
+                "models": [
+                    {
+                        "key": sp.key,
+                        "label": sp.label,
+                        "ckpt_rel": sp.ckpt_rel,
+                        "ckpt_sha256": sha_map.get(sp.key, ""),
+                        "fps": round(fps_map[sp.key], 2),
+                    }
+                    for sp in specs
+                ],
             },
+            "slice_video_distribution": slice_video_dist,
             "slices": {},
             "bootstrap": {},
+            "bootstrap_sequence": {},
+            "bootstrap_time_block": {},
+            "per_video_rows": [],
+            "video_analysis": {},
         }
 
         for sl in SLICE_ORDER:
@@ -8307,21 +9095,25 @@ def main() -> None:
                 }
             logger.log(f"  Scored slice {sl:<20s} ({len(ordered_ids):4d} frames) in {time.perf_counter() - t_sl:.1f}s")
 
-        # Paired Bootstrap (B=1,000)
+        # Paired Bootstrap (B=1,000): Sequence-clustered + Time-blocked (~125f) + Frame
         boot_pairs = []
         avail = {sp.key for sp in specs}
         for a, b in [
             ("v6_1_best", "8bit_jpg_1_best"),
             ("v6_1_best", "8bit_minmax_1_best"),
+            ("v6_1_best", "v5_2_2_1_best"),
             ("v6_1_molrp", "8bit_jpg_1_molrp"),
             ("v6_1_molrp", "8bit_minmax_1_molrp"),
+            ("v6_1_molrp", "v5_2_2_1_molrp"),
             ("v6_1_ep50", "8bit_jpg_1_ep50"),
             ("v6_1_ep50", "8bit_minmax_1_ep50"),
-            ("v5_2_2_1_best", "8bit_jpg_1_best"),
-            ("v5_2_2_1_molrp", "8bit_jpg_1_molrp"),
-            ("v5_2_2_1_ep50", "8bit_jpg_1_ep50"),
-            ("v6_1_molrp", "v5_2_2_1_molrp"),
             ("v6_1_ep50", "v5_2_2_1_ep50"),
+            ("v5_2_2_1_best", "8bit_jpg_1_best"),
+            ("v5_2_2_1_best", "8bit_minmax_1_best"),
+            ("v5_2_2_1_molrp", "8bit_jpg_1_molrp"),
+            ("v5_2_2_1_molrp", "8bit_minmax_1_molrp"),
+            ("v5_2_2_1_ep50", "8bit_jpg_1_ep50"),
+            ("v5_2_2_1_ep50", "8bit_minmax_1_ep50"),
             ("v6_1", "8bit_jpg_ep50"),
             ("v6_1", "8bit_minmax_ep50"),
             ("v6_1_ep50", "8bit_jpg_ep50"),
@@ -8342,22 +9134,82 @@ def main() -> None:
             if a in avail and b in avail:
                 boot_pairs.append((a, b))
 
+        # Per-video breakdown (per_video_summary.csv), Leave-One-Video-Out, and exact video sign-flip
+        t_pv = time.perf_counter()
+        per_video_rows, video_analysis = compute_per_video_and_lovo_analysis(
+            preds_all=preds_all,
+            gts_ref=gts_ref,
+            id_to_seq=id_to_seq,
+            specs=specs,
+            class_names=class_names,
+            boot_pairs=boot_pairs,
+        )
+        results["per_video_rows"] = per_video_rows
+        results["video_analysis"] = video_analysis
+        logger.log(
+            f"Per-video breakdown & LOVO/sign-flip done ({video_analysis['n_videos']} videos, "
+            f"{len(per_video_rows)} rows in {time.perf_counter() - t_pv:.1f}s)"
+        )
+        for pk, pdata in video_analysis.get("pairwise", {}).items():
+            sf_map = pdata.get("sign_flip", {})
+            if "mAP50" in sf_map and "uLRP_Score_050" in sf_map:
+                sf_m = sf_map["mAP50"]
+                sf_l = sf_map["uLRP_Score_050"]
+                logger.log(
+                    f"  [Video {pk}] mAP50 wins={sf_m.get('wins_a', 0)}/{sf_m.get('n_videos', 0)} "
+                    f"(Δ={sf_m.get('mean_diff', 0.0):+.3f}, sign-flip p={sf_m.get('p_value')}) | "
+                    f"uLRP@0.50 wins={sf_l.get('wins_a', 0)}/{sf_l.get('n_videos', 0)} "
+                    f"(Δ={sf_l.get('mean_diff', 0.0):+.3f}, sign-flip p={sf_l.get('p_value')})"
+                )
+
         boot_slices = ["all_val", "robust_hdr_top20", "high_dr_top20", "hotspot_top10"]
         for a, b in boot_pairs:
             pair_key = f"{a}_vs_{b}"
             results["bootstrap"][pair_key] = {}
+            results["bootstrap_sequence"][pair_key] = {}
+            results["bootstrap_time_block"][pair_key] = {}
             for sl in boot_slices:
                 ordered_ids = sorted(iid for iid in slices[sl] if iid in gts_ref)
-                cluster_list = [id_to_seq[iid] for iid in ordered_ids] if args.sequence_bootstrap else None
+                seq_clusters = [id_to_seq[iid] for iid in ordered_ids]
+                blk_clusters = [id_to_block[iid] for iid in ordered_ids]
                 ca_8 = _per_frame_lrp_counts(preds_all[a], gts_ref, ordered_ids, None)
                 cb_8 = _per_frame_lrp_counts(preds_all[b], gts_ref, ordered_ids, None)
                 ca_v = _per_frame_lrp_counts(preds_all[a], gts_ref, ordered_ids, vru_cids)
                 cb_v = _per_frame_lrp_counts(preds_all[b], gts_ref, ordered_ids, vru_cids)
-                results["bootstrap"][pair_key][sl] = {
-                    "all_8": run_paired_bootstrap(ca_8, cb_8, n_boot=args.boot_iters, seed=42, cluster_ids=cluster_list),
-                    "vru_3": run_paired_bootstrap(ca_v, cb_v, n_boot=args.boot_iters, seed=42, cluster_ids=cluster_list),
+
+                seq_res = {
+                    "all_8": run_paired_bootstrap(
+                        ca_8, cb_8, n_boot=args.boot_iters, seed=42,
+                        cluster_ids=seq_clusters, cluster_unit_name="sequence", warn_fn=logger.log,
+                    ),
+                    "vru_3": run_paired_bootstrap(
+                        ca_v, cb_v, n_boot=args.boot_iters, seed=42,
+                        cluster_ids=seq_clusters, cluster_unit_name="sequence", warn_fn=logger.log,
+                    ),
                 }
-        logger.log(f"Paired Bootstrap done ({len(boot_pairs)} pairs x {len(boot_slices)} slices, B={args.boot_iters})")
+                blk_res = {
+                    "all_8": run_paired_bootstrap(
+                        ca_8, cb_8, n_boot=args.boot_iters, seed=42,
+                        cluster_ids=blk_clusters, cluster_unit_name="time_block", warn_fn=logger.log,
+                    ),
+                    "vru_3": run_paired_bootstrap(
+                        ca_v, cb_v, n_boot=args.boot_iters, seed=42,
+                        cluster_ids=blk_clusters, cluster_unit_name="time_block", warn_fn=logger.log,
+                    ),
+                }
+                results["bootstrap_sequence"][pair_key][sl] = seq_res
+                results["bootstrap_time_block"][pair_key][sl] = blk_res
+                if args.sequence_bootstrap:
+                    results["bootstrap"][pair_key][sl] = seq_res
+                else:
+                    results["bootstrap"][pair_key][sl] = {
+                        "all_8": run_paired_bootstrap(ca_8, cb_8, n_boot=args.boot_iters, seed=42, cluster_ids=None),
+                        "vru_3": run_paired_bootstrap(ca_v, cb_v, n_boot=args.boot_iters, seed=42, cluster_ids=None),
+                    }
+        logger.log(
+            f"Paired Bootstrap done ({len(boot_pairs)} pairs x {len(boot_slices)} slices, "
+            f"B={args.boot_iters}, primary_unit={primary_boot_unit} + time_block@{args.block_size}f)"
+        )
 
         # Save JSON, CSV, MD
         json_path = out_dir / "final_literature_results.json"
@@ -8894,6 +9746,410 @@ def test_sequence_disjoint_split_and_cluster_bootstrap() -> None:
     assert res["bootstrap_unit"] == "sequence"
     assert res["n_clusters"] == 2
     assert res["n_frames"] == 20
+
+
+def test_lrp_total_gt_zero_counts_false_positives_in_micro_and_vru() -> None:
+    import eval_literature_final
+    from termalhdr.eval.metrics import compute_lrp_metrics as pkg_compute_lrp
+
+    # person (id=1, VRU): 1 GT + 1 perfect TP (0.90)
+    # motor  (id=2, VRU): 0 GT + 1 FP >= 0.50 (0.80) + 1 sub-threshold pred (0.30)
+    # truck  (id=3, non-VRU): 0 GT + 1 FP >= 0.50 (0.75)
+    gts = [{"boxes": np.array([[10.0, 10.0, 50.0, 50.0]], dtype=np.float32), "labels": np.array([1], dtype=np.int64)}]
+    preds = [
+        {
+            "boxes": np.array(
+                [
+                    [10.0, 10.0, 50.0, 50.0],
+                    [60.0, 60.0, 90.0, 90.0],
+                    [20.0, 60.0, 45.0, 90.0],
+                    [100.0, 100.0, 150.0, 150.0],
+                ],
+                dtype=np.float32,
+            ),
+            "scores": np.array([0.90, 0.80, 0.30, 0.75], dtype=np.float32),
+            "labels": np.array([1, 2, 2, 3], dtype=np.int64),
+        }
+    ]
+    class_names = ["person", "motor", "truck"]
+
+    m_pkg = pkg_compute_lrp(preds, gts, class_names, iou_threshold=0.50, fixed_conf=0.50)
+    m_lit = eval_literature_final.compute_lrp_metrics(preds, gts, class_names, iou_threshold=0.50, fixed_conf=0.50)
+    pf_counts = eval_literature_final._per_frame_lrp_counts({0: preds[0]}, {0: gts[0]}, [0], None, 0.50, 0.50)
+
+    # Micro at conf>=0.50: TP=1 (person), FP=2 (motor@0.80 + truck@0.75), FN=0, loc=0 -> uLRP = 2/3, Score = 33.333
+    assert m_pkg["FP@0.50"] == 2
+    assert m_lit["FP@0.50"] == 2
+    assert int(pf_counts[0, 0]) == 1 and int(pf_counts[0, 1]) == 2 and int(pf_counts[0, 2]) == 0
+    assert m_pkg["uLRP_Score@0.50"] == pytest.approx(100.0 * (1.0 - 2.0 / 3.0), abs=1e-2)
+    assert m_lit["uLRP_Score@0.50"] == pytest.approx(m_pkg["uLRP_Score@0.50"], abs=1e-3)
+    # VRU micro at conf>=0.50: TP=1 (person), FP=1 (motor@0.80; truck excluded) -> vru_uLRP = 1/2, Score = 50.0
+    assert m_pkg["vru_uLRP_Score@0.50"] == pytest.approx(50.0, abs=1e-3)
+    # Macro moLRP excludes absent GT classes -> person oLRP = 0.0 -> moLRP_Score = 100.0
+    assert m_pkg["moLRP_Score"] == pytest.approx(100.0, abs=1e-3)
+    assert m_lit["moLRP_Score"] == pytest.approx(100.0, abs=1e-3)
+
+
+def test_overlapping_two_gt_two_pred_coco_masked_matching_all_evaluators() -> None:
+    import eval_literature_final
+    from termalhdr.eval.metrics import compute_lrp_metrics as pkg_compute_lrp
+
+    # Two overlapping GTs of class 1:
+    # Pred0 (0.95) matches GT0 (IoU=1.0).
+    # Pred1 (0.85) has higher IoU with already-matched GT0 (95/105=0.9048) than unmatched GT1 (85/115=0.7391 >= 0.50).
+    # Under COCO masked matching (~matched), Pred1 MUST match GT1 as TP (not fail on GT0 as FP!).
+    gts = [
+        {
+            "boxes": np.array([[0.0, 0.0, 100.0, 100.0], [20.0, 0.0, 120.0, 100.0]], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        }
+    ]
+    preds = [
+        {
+            "boxes": np.array([[0.0, 0.0, 100.0, 100.0], [5.0, 0.0, 105.0, 100.0]], dtype=np.float32),
+            "scores": np.array([0.95, 0.85], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        }
+    ]
+
+    map_res = compute_map_metrics(preds, gts, num_classes=1)
+    assert map_res["mAP@0.5"] == pytest.approx(1.0)
+
+    lrp_pkg = pkg_compute_lrp(preds, gts, ["person"], iou_threshold=0.50, fixed_conf=0.50)
+    lrp_lit = eval_literature_final.compute_lrp_metrics(preds, gts, ["person"], iou_threshold=0.50, fixed_conf=0.50)
+    assert lrp_pkg["FP@0.50"] == 0
+    assert lrp_lit["TP@0.50"] == 2 and lrp_lit["FP@0.50"] == 0 and lrp_lit["FN@0.50"] == 0
+    assert lrp_pkg["uLRP_Score@0.50"] == pytest.approx(lrp_lit["uLRP_Score@0.50"], abs=1e-3)
+
+    lamr_res = eval_literature_final.compute_lamr_fppi(preds, gts, [1], iou_threshold=0.50)
+    assert lamr_res["LAMR_pct"] == pytest.approx(0.0, abs=1e-3)
+
+    scale_res = eval_literature_final.compute_coco_scale_ap(preds, gts, num_classes=1, iou_threshold=0.50)
+    assert scale_res["AP50_L"] == pytest.approx(100.0, abs=1e-3)
+
+    tide_res = eval_literature_final.compute_tide_metrics(preds, gts, num_classes=1, tau_f=0.50, fixed_conf=0.50)
+    assert tide_res["base_mAP50_pct"] == pytest.approx(100.0, abs=1e-3)
+    assert tide_res["tide_lite_050"]["TP"] == 2 and tide_res["tide_lite_050"]["DUP"] == 0
+
+    pf = eval_literature_final._per_frame_lrp_counts({0: preds[0]}, {0: gts[0]}, [0], [1], 0.50, 0.50)
+    assert int(pf[0, 0]) == 2 and int(pf[0, 1]) == 0 and int(pf[0, 2]) == 0
+
+
+def test_skip_empty_false_and_bootstrap_single_cluster_guard_and_sign_flip(tmp_path: Path) -> None:
+    import json
+    import eval_high_dr
+    import eval_literature_final
+
+    ds_root = generate_synthetic_flir_dataset(
+        tmp_path / "FLIR_EMPTY", num_train=2, num_val=3, height=64, width=80, seed=31
+    )
+    splits = discover_flir_splits(ds_root)
+    val_coco_path = splits["val"].coco_json
+    coco = json.loads(val_coco_path.read_text(encoding="utf-8"))
+    empty_img_id = int(coco["images"][-1]["id"])
+    coco["annotations"] = [a for a in coco["annotations"] if int(a["image_id"]) != empty_img_id]
+    val_coco_path.write_text(json.dumps(coco), encoding="utf-8")
+
+    ds_skip = FLIRThermalDataset(splits["val"].split_dir, mode="16bit", skip_empty=True)
+    ds_keep = FLIRThermalDataset(splits["val"].split_dir, mode="16bit", skip_empty=False)
+    assert len(ds_skip) == 2 and ds_skip.num_empty_frames == 0
+    assert len(ds_keep) == 3 and ds_keep.num_empty_frames == 1
+
+    # Verify empty sample yields valid (0, 4) boxes tensor
+    empty_idx = next(i for i, s in enumerate(ds_keep.samples) if int(s["image_id"]) == empty_img_id)
+    _, tgt_empty = ds_keep[empty_idx]
+    assert tgt_empty["boxes"].shape == (0, 4) and tgt_empty["labels"].shape == (0,)
+
+    # Evaluation helper _build_aligned_val_datasets defaults to skip_empty=False
+    val_ds_map, val_samples_map, _ = eval_high_dr._build_aligned_val_datasets(
+        splits, ["hdr_irnet"], ["person", "bike", "car"], seed=42, eval_split="val"
+    )
+    assert len(val_ds_map["hdr_irnet"]) == 3
+    assert sum(1 for s in val_samples_map["hdr_irnet"] if len(s["objects"]) == 0) == 1
+
+    # <2 clusters in bootstrap must warn and NEVER silently fall back to "frame"
+    ca = np.array([[4, 1, 1, 0.2]] * 8, dtype=np.float64)
+    cb = np.array([[2, 3, 3, 0.5]] * 8, dtype=np.float64)
+    with pytest.warns(RuntimeWarning, match="contains only 1 unique cluster"):
+        b_res = eval_literature_final.run_paired_bootstrap(
+            ca, cb, n_boot=100, seed=42, cluster_ids=["video-ONLY"] * 8, cluster_unit_name="sequence"
+        )
+    assert b_res["insufficient_clusters"] is True
+    assert b_res["bootstrap_unit"] != "frame"
+    assert b_res["d_uLRP_Score_050"]["ci95_lo"] is None
+    assert b_res["d_uLRP_Score_050"]["p_value"] is None
+
+    # Time-blocked cluster builder & exact 8-video sign-flip
+    fake_samples = [
+        {"image_id": v * 1000 + f, "file_name": f"data/video-V{v:02d}-frame-{f:06d}-x.jpg"}
+        for v in range(8)
+        for f in range(260)
+    ]
+    blk_map = eval_literature_final.build_time_block_ids(fake_samples, block_size=125)
+    assert len(blk_map) == 8 * 260
+    assert len(set(blk_map.values())) == 16  # 260 = 125 + 135 (20-frame tail merged cleanly) -> 2 blocks/video * 8
+
+    sf = eval_literature_final.compute_exact_video_sign_flip([1.5, 0.8, 2.1, 0.4, 1.1, 0.9, 1.7, 0.6])
+    assert sf["exact"] is True and sf["wins_a"] == 8 and sf["n_videos"] == 8
+    assert sf["p_value"] == pytest.approx(2.0 / 256.0, abs=1e-5)
+
+
+def test_pycocotools_cross_check_if_available() -> None:
+    pytest.importorskip("pycocotools")
+    from pycocotools.coco import COCO
+    from pycocotools.cocoeval import COCOeval
+
+    gts = [
+        {
+            "boxes": np.array([[10.0, 10.0, 90.0, 90.0], [25.0, 10.0, 105.0, 90.0]], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        },
+        {
+            "boxes": np.array([[40.0, 40.0, 120.0, 140.0]], dtype=np.float32),
+            "labels": np.array([2], dtype=np.int64),
+        },
+    ]
+    preds = [
+        {
+            "boxes": np.array([[10.0, 10.0, 90.0, 90.0], [15.0, 10.0, 95.0, 90.0], [200.0, 200.0, 240.0, 240.0]], dtype=np.float32),
+            "scores": np.array([0.96, 0.84, 0.55], dtype=np.float32),
+            "labels": np.array([1, 1, 1], dtype=np.int64),
+        },
+        {
+            "boxes": np.array([[42.0, 41.0, 118.0, 139.0]], dtype=np.float32),
+            "scores": np.array([0.91], dtype=np.float32),
+            "labels": np.array([2], dtype=np.int64),
+        },
+    ]
+    ours = compute_map_metrics(preds, gts, num_classes=2)
+
+    coco_gt = COCO()
+    anns = []
+    aid = 1
+    for img_idx, g in enumerate(gts, start=1):
+        for b, l in zip(g["boxes"], g["labels"]):
+            w, h = float(b[2] - b[0]), float(b[3] - b[1])
+            anns.append(
+                {
+                    "id": aid,
+                    "image_id": img_idx,
+                    "category_id": int(l),
+                    "bbox": [float(b[0]), float(b[1]), w, h],
+                    "area": w * h,
+                    "iscrowd": 0,
+                }
+            )
+            aid += 1
+    coco_gt.dataset = {
+        "images": [{"id": 1, "width": 640, "height": 512}, {"id": 2, "width": 640, "height": 512}],
+        "categories": [{"id": 1, "name": "person"}, {"id": 2, "name": "car"}],
+        "annotations": anns,
+    }
+    coco_gt.createIndex()
+
+    dt_list = []
+    for img_idx, p in enumerate(preds, start=1):
+        for b, sc, l in zip(p["boxes"], p["scores"], p["labels"]):
+            dt_list.append(
+                {
+                    "image_id": img_idx,
+                    "category_id": int(l),
+                    "bbox": [float(b[0]), float(b[1]), float(b[2] - b[0]), float(b[3] - b[1])],
+                    "score": float(sc),
+                }
+            )
+    coco_dt = coco_gt.loadRes(dt_list)
+    ev = COCOeval(coco_gt, coco_dt, iouType="bbox")
+    ev.evaluate()
+    ev.accumulate()
+    ev.summarize()
+    assert ours["mAP@0.5:0.95"] == pytest.approx(float(ev.stats[0]), abs=1e-4)
+    assert ours["mAP@0.5"] == pytest.approx(float(ev.stats[1]), abs=1e-4)
+
+
+def test_eval_literature_final_per_video_lovo_figures_and_official_strict_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+    import eval_literature_final
+
+    # 1) Official registry MUST raise FileNotFoundError (never silently skip missing checkpoints)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(Path(__file__).resolve().parents[1] / "scripts" / "eval_literature_final.py"),
+            "--drive-out",
+            str(tmp_path / "empty_drive"),
+            "--registry",
+            "official",
+            "--out-dir",
+            str(tmp_path / "out_missing"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0
+    assert "FileNotFoundError" in (proc.stderr + proc.stdout)
+
+    # 2) Exercise per_video_summary.csv, LOVO, exact sign-flip, slice video dist, and fig1..fig5 with Phase-2 keys
+    specs = [
+        eval_literature_final.ModelSpec(
+            key="8bit_jpg_1_ep50",
+            label="8-bit JPG Official (Ep50 Last)",
+            variant="8bit_jpg",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_jpg_last.pt",
+            drive_cache_rel=None,
+            color="#334155",
+        ),
+        eval_literature_final.ModelSpec(
+            key="v6_1_ep50",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Ep50 Last, 29p)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_last.pt",
+            drive_cache_rel=None,
+            color="#047857",
+        ),
+    ]
+    class_names = ["person", "car"]
+    id_to_seq = {}
+    gts_ref = {}
+    preds_all = {"8bit_jpg_1_ep50": {}, "v6_1_ep50": {}}
+    dr_rows = []
+    for v_idx in range(4):
+        for f_idx in range(5):
+            iid = v_idx * 10 + f_idx + 1
+            fn = f"data/video-TST{v_idx:02d}-frame-{f_idx:06d}-z.jpg"
+            id_to_seq[iid] = f"video-TST{v_idx:02d}"
+            dr_rows.append(
+                {
+                    "val_pos": len(dr_rows),
+                    "image_id": iid,
+                    "file_name": fn,
+                    "dr_full": float(1000 + 400 * v_idx + 50 * f_idx),
+                    "dr_bits": 11.0,
+                    "dr_robust": float(800 + 350 * v_idx + 40 * f_idx),
+                    "hotspot_ratio": float(0.05 * (v_idx + 1) + 0.01 * f_idx),
+                    "num_gt_boxes": 0 if f_idx == 4 else 1,
+                }
+            )
+            if f_idx == 4:
+                gts_ref[iid] = {
+                    "boxes": np.zeros((0, 4), dtype=np.float32),
+                    "labels": np.zeros((0,), dtype=np.int64),
+                }
+            else:
+                gts_ref[iid] = {
+                    "boxes": np.array([[10.0, 10.0, 70.0, 90.0]], dtype=np.float32),
+                    "labels": np.array([1], dtype=np.int64),
+                }
+            # v6_1_ep50: clean TP on non-empty, 0 FP on empty; 8bit_jpg_1_ep50: extra FP on empty frames
+            preds_all["v6_1_ep50"][iid] = (
+                {
+                    "boxes": np.zeros((0, 4), dtype=np.float32),
+                    "scores": np.zeros((0,), dtype=np.float32),
+                    "labels": np.zeros((0,), dtype=np.int64),
+                }
+                if f_idx == 4
+                else {
+                    "boxes": np.array([[10.0, 10.0, 70.0, 90.0]], dtype=np.float32),
+                    "scores": np.array([0.92], dtype=np.float32),
+                    "labels": np.array([1], dtype=np.int64),
+                }
+            )
+            preds_all["8bit_jpg_1_ep50"][iid] = {
+                "boxes": np.array([[12.0, 12.0, 68.0, 88.0], [150.0, 150.0, 200.0, 200.0]], dtype=np.float32),
+                "scores": np.array([0.85, 0.72], dtype=np.float32),
+                "labels": np.array([1, 2], dtype=np.int64),
+            }
+
+    from eval_high_dr import build_dr_slices
+
+    slices, cutoffs = build_dr_slices(dr_rows)
+    sv_dist = eval_literature_final.compute_slice_video_distribution(slices, id_to_seq)
+    assert sv_dist["all_val"]["total_frames"] == 20 and sv_dist["all_val"]["n_videos_present"] == 4
+
+    pv_rows, va = eval_literature_final.compute_per_video_and_lovo_analysis(
+        preds_all, gts_ref, id_to_seq, specs, class_names, [("v6_1_ep50", "8bit_jpg_1_ep50")]
+    )
+    assert len(pv_rows) == 4 * 2
+    assert va["pairwise"]["v6_1_ep50_vs_8bit_jpg_1_ep50"]["sign_flip"]["uLRP_Score_050"]["wins_a"] == 4
+    assert va["pairwise"]["v6_1_ep50_vs_8bit_jpg_1_ep50"]["lovo"]["uLRP_Score_050"]["folds_a_ahead"] == 4
+
+    # Build minimal results structure and verify CSV/MD + all 5 figures render without hardcoded 1,465 errors
+    results = {
+        "meta": {
+            "eval_split": "test",
+            "split_display": "Test",
+            "skip_empty": False,
+            "n_eval_frames": 20,
+            "n_empty_frames": 4,
+            "n_sequences": 4,
+            "boot_iters": 50,
+            "primary_bootstrap_unit": "sequence",
+            "time_block_size": 10,
+        },
+        "slice_video_distribution": sv_dist,
+        "slices": {},
+        "bootstrap": {"v6_1_ep50_vs_8bit_jpg_1_ep50": {}},
+        "bootstrap_time_block": {"v6_1_ep50_vs_8bit_jpg_1_ep50": {}},
+        "per_video_rows": pv_rows,
+        "video_analysis": va,
+    }
+    for sl in eval_literature_final.SLICE_ORDER:
+        oids = sorted(slices[sl])
+        results["slices"][sl] = {}
+        for sp in specs:
+            ps = [preds_all[sp.key][i] for i in oids]
+            gs = [gts_ref[i] for i in oids]
+            results["slices"][sl][sp.key] = {
+                "all_8": {
+                    "frames": len(oids),
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "cls_025": compute_detection_classification_metrics(ps, gs, 2, class_names=class_names, conf_threshold=0.25),
+                    "cls_050": compute_detection_classification_metrics(ps, gs, 2, class_names=class_names, conf_threshold=0.50),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                    "tide": eval_literature_final.compute_tide_metrics(ps, gs, 2),
+                    "coco_scale": eval_literature_final.compute_coco_scale_ap(ps, gs, 2),
+                },
+                "main_6": {
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                },
+                "vru_3": {
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                },
+                "adas_lamr": {
+                    "person": eval_literature_final.compute_lamr_fppi(ps, gs, [1]),
+                    "vru": eval_literature_final.compute_lamr_fppi(ps, gs, [1]),
+                },
+            }
+    for sl in ("all_val", "robust_hdr_top20", "high_dr_top20", "hotspot_top10"):
+        oids = sorted(slices[sl])
+        ca = eval_literature_final._per_frame_lrp_counts(preds_all["v6_1_ep50"], gts_ref, oids, None)
+        cb = eval_literature_final._per_frame_lrp_counts(preds_all["8bit_jpg_1_ep50"], gts_ref, oids, None)
+        seqs = [id_to_seq[i] for i in oids]
+        b_entry = eval_literature_final.run_paired_bootstrap(ca, cb, n_boot=50, cluster_ids=seqs)
+        results["bootstrap"]["v6_1_ep50_vs_8bit_jpg_1_ep50"][sl] = {"all_8": b_entry, "vru_3": b_entry}
+        results["bootstrap_time_block"]["v6_1_ep50_vs_8bit_jpg_1_ep50"][sl] = {"all_8": b_entry, "vru_3": b_entry}
+
+    out_eval = tmp_path / "lit_out"
+    out_eval.mkdir(parents=True, exist_ok=True)
+    eval_literature_final.write_summary_outputs(results, specs, out_eval)
+    eval_literature_final.save_fig1_lrp_vru(results, specs, out_eval / "fig1.png")
+    eval_literature_final.save_fig2_tide(results, specs, out_eval / "fig2.png")
+    eval_literature_final.save_fig3_vru_fppi(results, specs, out_eval / "fig3.png")
+    eval_literature_final.save_fig4_bootstrap(results, out_eval / "fig4.png")
+    eval_literature_final.save_fig5_coco_scale(results, specs, out_eval / "fig5.png")
+
+    assert (out_eval / "per_video_summary.csv").exists()
+    md_text = (out_eval / "final_literature_summary.md").read_text(encoding="utf-8")
+    assert "1,465" not in md_text
+    assert "TIDE-benzeri" in md_text and "FLIR-uyarlı MR⁻²" in md_text
+    for i in range(1, 6):
+        assert (out_eval / f"fig{i}.png").exists() and (out_eval / f"fig{i}.png").stat().st_size > 0
 ```
 
 ---

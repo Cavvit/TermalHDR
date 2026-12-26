@@ -170,6 +170,7 @@ class FLIRThermalDataset(Dataset):
         self.split_dir = Path(split_dir)
         self.mode = mode
         self.require_high_bit = require_high_bit
+        self.skip_empty = bool(skip_empty)
         self.augment = bool(augment)
         self.hflip_prob = float(hflip_prob)
         self.crop_prob = float(crop_prob)
@@ -271,6 +272,7 @@ class FLIRThermalDataset(Dataset):
                 f"No matched samples found in {self.split_dir} for mode='{mode}'. "
                 f"Check COCO file ({self.coco_path}) and image extensions."
             )
+        self.num_empty_frames: int = sum(1 for s in self.samples if not s["objects"])
 
     def __len__(self) -> int:
         return len(self.samples)

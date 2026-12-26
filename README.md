@@ -1,6 +1,6 @@
 # TermalHDR (HDR-IRNet)
 
-14/16-bit ham LWIR termal görüntülerden (**Teledyne FLIR ADAS v2**), kapalı-kutu kamera ISP'sine (`8bit_jpg`) veya sabit doğrusal sıkıştırmaya (`8bit_minmax`) ihtiyaç duymadan, uçtan-uca öğrenilebilir hafif HDR ön-katmanlarıyla (**`v6.1 Y-ChromaFast` — `29` parametre** ve **`v5.2.2.1 SpatialHDRUNet` — `27.7K` parametre**) doğrudan nesne tespiti (`Faster R-CNN ResNet-50 FPN v2`) yapan açık kaynaklı araştırma deposu.
+14/16-bit ham LWIR termal görüntülerden (**Teledyne FLIR ADAS v2**), kapalı-kutu kamera ISP'sine (`8bit_jpg`) veya sabit doğrusal sıkıştırmaya (`8bit_minmax`) ihtiyaç duymadan, uçtan-uca öğrenilebilir hafif HDR ön-katmanlarıyla (**`v6.1 Y-ChromaFast` — `29` parametre** ve **`v5.2.2.1 SpatialHDRUNet` — `27.7K` parametre**) doğrudan nesne tespiti (`Faster R-CNN ResNet-50 FPN v2`, **ImageNet pretrained ResNet-50 omurgası**, FPN/RPN/ROI sıfırdan) yapan açık kaynaklı araştırma deposu.
 
 Bu depo; **tam kaynak kodunu**, **tüm YAML konfigürasyonlarını**, **Colab A100/L4 eğitim defterlerini**, **Faz 1 metodolojik denetimini (`fair_ep50_and_split_audit.md`)**, **kapatılan 5 teknik hatanın regresyon testlerini** ve **Faz 2 resmi sızıntısız FLIR ADAS v2 (`%0` video sızıntısı) 50-epoch eğitim sonuçlarını** eksiksiz ve şeffaf biçimde sunar.
 
@@ -22,9 +22,10 @@ Projede bilimsel dürüstlük gereği iki fazlı geliştirme geçmişinin tamam�
 
 ## 1. Faz 2: Resmi Sızıntısız FLIR ADAS v2 (`%0` Video Sızıntısı) Sonuçları
 
-- **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) kare, **`133` video**
-- **Doğrulama Kümesi (`images_thermal_val`):** `1,125` ortak kare (`16,524` GT kutu, 8 sınıf), **`17` video** (`train ∩ val = 0`)
-- **Bağımsız Final Test (`video_thermal_test`):** `3,749` kare, **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — 4 temiz model tamamlandı, tek seferlik final değerlendirmeye hazır)
+- **Eğitim Kümesi (`images_thermal_train`):** `9,767` ortak (`16bit ∩ 8bit_jpg`) dolu kare (`10,742` toplam COCO karesi), **`133` video**
+- **Doğrulama Kümesi (`images_thermal_val`):** Eğitim içi epoch takibinde `1,125` dolu ortak kare (`16,524` GT kutu, 8 sınıf); tam değerlendirmede (`skip_empty=False`) `1,144` ortak kare (`19` boş kare dahil), **`17` video** (`train ∩ val = 0`)
+- **Bağımsız Final Test (`video_thermal_test`):** `3,749` ortak kare (`3,493` dolu + `256` boş yol karesi, `skip_empty=False`), **`8` video** (`train ∩ test = 0`, `val ∩ test = 0` — 4 temiz model tamamlandı, ön-kayıtlı `last.pt` + `best_molrp.pt` protokolüyle tek seferlik final değerlendirmeye hazır)
+- **Ortak Dedektör ve Omurga:** `Faster R-CNN ResNet-50 FPN v2` (`weights=None, weights_backbone="DEFAULT"` → **ImageNet pretrained ResNet-50 backbone**; FPN, RPN ve ROI Head katmanları sıfırdan eğitilmiştir, COCO pretrained değildir)
 - **Hedef Sınıflar (8):** `person`, `bike`, `car`, `motor`, `bus`, `truck`, `light`, `sign` *(Ana 6 sınıf: `light`, `sign` hariç; VRU: `person`, `bike`, `motor`)*
 
 ### 1.1. Simetrik Checkpoint Seçim Kurallarına Göre 50-Epoch Karşılaştırma (`images_thermal_val`)
@@ -33,14 +34,14 @@ Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_cl
 
 | Simetrik Seçim Kuralı | Model | Ön-Katman Param | Ep | `mAP@0.5` (%) | `mAP@.5:.95` (%) | `Macro F1` (%) | `moLRP` (↑) | `uLRP@0.50` (↑) | `VRU uLRP` (↑) | `FP@0.50` (↓) |
 | :--- | :--- | ---: | :-: | :---: | :---: | :---: | :---: | :---: | :---: | ---: |
-| **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | 30.92 | 36.81 | 34.23 | **4,728** |
+| **Best `mAP@0.5`** (`*_best.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 21 | 61.80 | 36.74 | 53.42 | **30.92** | 36.81 | 34.23 | **4,728** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | **55.53** | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 18 | 61.86 | 36.88 | 52.42 | 30.17 | 36.21 | **34.87** | 5,149 |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07** | **36.99** | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
-| **Best `mAP@.5:.95`** | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 20 | **63.07**¹ | **36.99**¹ | 53.43 | 30.62 | **36.95** | 34.56 | 4,793 |
+| **Best `mAP@.5:.95`** *(log satırı; ayrı `.pt` yok)*² | `8bit_jpg_1` *(FLIR ISP)* | `0` | 26 | 61.47 | 37.13 | 54.85 | 30.76 | 36.90 | 35.82 | 4,799 |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 20 | 62.42 | 36.46 | 55.53 | 30.50 | 36.01 | 34.15 | 4,922 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | **56.97** | 30.95 | **38.00** | **36.10** | **4,148** |
-| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36** | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 32 | **62.77** | **38.36**² | 56.91 | **31.72** | 37.95 | 35.51 | 4,295 |
 | **Best `moLRP`** (`*_best_molrp.pt`) | `8bit_jpg_1` *(FLIR ISP)* | `0` | 38 | 59.52 | 36.11 | **57.54** | 31.10 | **38.52** | **36.56** | **3,674** |
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 34 | 62.07 | 36.41 | 57.53 | 31.41 | 37.33 | 35.65 | 4,221 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 35 | 60.61 | 37.04 | 56.97 | 30.95 | 38.00 | 36.10 | 4,148 |
@@ -53,8 +54,15 @@ Detaylı rapor ve epoch CSV kayıtları: [`results/official_val_50ep/official_cl
 | | `8bit_minmax_1` *(16→8 Lin)* | `0` | 50 | 59.44 | 35.22 | 59.21 | 30.77 | 38.27 | 35.78 | 3,358 |
 | | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 50 | 58.34 | 35.91 | 57.48 | 30.66 | 38.84 | 36.82 | **3,225** |
 | | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 50 | **60.53** | **36.88** | **60.97** | **31.43** | **38.91** | **36.85** | 3,405 |
+| **Ep 41–50 Ortalaması** *(10-epoch kararlılık)* | `8bit_jpg_1` *(FLIR ISP)* | `0` | 41–50 | 59.01 | 35.63 | 58.33 | 30.53 | 38.46 | 36.63 | 3,478 |
+| | `8bit_minmax_1` *(16→8 Lin)* | `0` | 41–50 | 59.73 | 35.47 | 58.84 | 30.65 | 38.07 | 35.70 | 3,514 |
+| | `v5_2_2_1` *(8-Bant+UNet)* | `27,725` | 41–50 | 58.91 | 36.11 | 57.68 | 30.63 | 38.78 | 36.87 | **3,365** |
+| | **`v6_1` (`Y-ChromaFast`)** | **`29`** | 41–50 | **60.73** | **37.00** | **60.56** | **31.39** | **38.86** | 36.79 | 3,522 |
 
-> **4-Model Özeti:** 4 modelin tamamı (`8bit_jpg_1`, `8bit_minmax_1`, `v5_2_2_1`, `v6_1`) 50 epoch tamamlandı (tam loglar: [`results/official_val_50ep/`](results/official_val_50ep/)). **29 parametreli `v6_1`**, `~950×` daha büyük `v5_2_2_1` (`27,725` param) dahil tüm rakiplerini **5/5 seçim kuralında** genel `mAP@0.5`, `mAP@.5:.95`, `moLRP` ve `uLRP@0.50` açısından geride bırakmıştır; `v5_2_2_1` ise en düşük `FP@0.50` (`3,201 / 3,225`), en yüksek `person` F1 (`71.57%`) ve `Best uLRP@0.50` VRU (`37.24`) değerleriyle düşük yanlış-alarm odaklı alternatif profil sunmaktadır. Sıradaki adım 4 modelin tamamının `video_thermal_test` (`3,749` kare, `8` video) üzerinde tek seferlik final değerlendirmesidir.
+> *¹ `L4 ↔ A100` Yuvarlama Dipnotu:* `v6_1` eğitimi Ep 1–38 arasında Colab L4 (`epoch_metrics_v6_1.csv` Ep 20 anlık ölçümü: `63.06% / 36.96%`, `FP=4,790`), Ep 39–50 devamı (`--resume`) ve eğitim sonu `hdr_irnet_best.pt` yeniden-değerlendirmesi Colab A100 (`63.07% / 36.99%`, `FP=4,793`) üzerinde koşulduğundan FP16/TF32 kaynaklı `0.01` puanlık fark şeffafça belirtilmiştir.  
+> *² Ep 32 Tek-Epoch Notu:* Eğitim sırasında ayrı `*_best_map95.pt` kaydedilmemektedir (`Best mAP@.5:.95` satırı CSV log zirvesidir ve Ep 31→32→33'te `37.41 → 38.36 → 37.40` tek-epoch sıçramasıdır). Tek-epoch gürültüsünden arındırılmış asıl kararlılık kanıtı **Ep 41–50 son 10-epoch ortalamasıdır** (`v6_1`: **`60.73% / 37.00%`** vs rakipler `58.91–59.73% / 35.47–36.11%`).
+
+> **4-Model Dürüst Özeti:** 5 seçim kuralı × 4 çekirdek metriğin (`mAP@0.5`, `mAP@.5:.95`, `moLRP`, `uLRP@0.50`) **`17/20` hücresinde** **29 parametreli `v6_1`** liderdir (`Ep 50` ve `Best uLRP@0.50` kurallarında **`4/4`** tam liderlik; `Best moLRP` kuralında ise Ep 26 henüz CosineLR soğuma fazı öncesinde seçildiğinden eşiksiz metriklerde 1. iken sabit eşikli `uLRP@0.50 = 37.07` ve `FP@0.50 = 4,835` hücrelerinde 4. sıradadır). `27,725` parametreli `v5_2_2_1` modelinin düşük Ep 45/50 `FP@0.50` (`3,201 / 3,225`) değerleri daha düşük Recall (`59.97%` vs `v6_1` `62.32%`) ve daha düşük `mAP@0.5` (`58.34%` vs `60.53%`) pahasına gelmekte; `person` F1 (`71.57%` vs `71.31%`) veya Ana-6 `mAP@.5:.95` (`38.35%` vs `38.23%`) gibi `0.12–0.26` puanlık farklar ise yüksek yanlış alarmlı (`FP=5,149`) erken `best.pt` (Ep 18) kontrol noktasından geldiğinden doğrulama gürültü bandındadır. `v6_1`'de `palette_max_delta = 0.0035` (<1 gri seviye) ve 3 sınır parametresi (`span_floor_dn`, `dr_gate_tau_dn`, `chroma_narrow`) dikkate alındığında kazanım pratikte **~8–11 aktif iç fiziksel parametreden** gelmektedir. Sıradaki adım 4 modelin `video_thermal_test` (`3,749` kare, `8` video) üzerinde ön-kayıtlı **`last.pt` (birincil) + `best_molrp.pt` (ikincil eşiksiz)** protokolüyle tek seferlik final değerlendirmesidir.
 
 ### 1.2. `v6.1 Y-ChromaFast` Resmi Val Diagnostik Çıktısı (`29` Öğrenilen Parametre)
 ![v6.1 Official Diagnostics](results/official_val_50ep/v61_official_diagnostics.png)
@@ -76,17 +84,17 @@ TermalHDR/
 │   │   ├── hdr_layer.py                            # LearnableHDRLayer (v4/v5), LearnableYChromaHDR (v6.0) & LearnableYChromaHDRv61 (v6.1, 29p)
 │   │   └── detector.py                             # Baseline8BitDetector & HDRIRNetDetector (Faster R-CNN R50 FPN v2 / YOLO)
 │   └── eval/
-│       └── metrics.py                              # COCO mAP, LRP (moLRP & uLRP@0.50 ayrık eşik düzeltmeli), Confusion Matrix, Grad Check
+│       └── metrics.py                              # 101-noktalı COCO-stili AP (maskeli GT), LRP (moLRP & uLRP@0.50), Confusion Matrix
 ├── scripts/
-│   ├── train_compare.py                            # Resmi val + sequence-disjoint split, best_molrp.pt, atomik --resume, eğitim motoru
-│   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (--eval-split val|test, best_molrp)
-│   ├── eval_literature_final.py                    # COCO, LRP, TIDE, Caltech/KAIST MR⁻², Sequence-Clustered Paired Bootstrap
+│   ├── train_compare.py                            # Resmi val + sequence-disjoint split, split_manifest.json, best_molrp.pt, --resume
+│   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (skip_empty=False, SHA256 cache)
+│   ├── eval_literature_final.py                    # COCO-stili AP, LRP, TIDE-benzeri ΔAP, FLIR-uyarlı MR⁻², 8-Video LOVO & Blok/Video Bootstrap
 │   ├── generate_visual_gallery.py                  # Nitel görsel galeri ve palet/S-eğrisi üreteci
 │   ├── preview_dr_bypass_rgb.py                    # Y-Chroma / Soft-Ironbow görsel ön-doğrulama
 │   └── hdr_inspector_app.py / .html                # TermalHDR Live Studio (interaktif 16-bit inceleyici)
 ├── configs/
-│   ├── v61_ychroma_resnet50.yaml                   # Güncel Faz 2 lideri: v6.1 Y-ChromaFast (29 param, 50 ep)
-│   ├── v522_resnet50.yaml                          # Güncel Faz 2 çok-bantlı/uzamsal: v5.2.2.1 SpatialHDRUNet (27.7K param, COCO pretrained)
+│   ├── v61_ychroma_resnet50.yaml                   # Güncel Faz 2 lideri: v6.1 Y-ChromaFast (29 param, ImageNet pretrained R50)
+│   ├── v522_resnet50.yaml                          # Güncel Faz 2 çok-bantlı/uzamsal: v5.2.2.1 SpatialHDRUNet (27.7K param, ImageNet pretrained R50)
 │   └── v4*.yaml .. v60_ychroma_resnet50.yaml       # Faz 1 tarihsel deney konfigürasyonları
 ├── notebooks/
 │   ├── TermalHDR_Colab_v61_CleanOfficial_A100.ipynb # Faz 2 resmi sızıntısız 4-model × 50-epoch Colab defteri
@@ -138,14 +146,27 @@ python scripts/train_compare.py \
   --variants hdr_irnet --epochs 50 --batch-size 8 --eval-every-epoch --resume \
   --out outputs/run_v6_1_official_50ep
 
-# 3) Faz 2: Resmi val veya bağımsız video_thermal_test üzerinde 7-dilim + TIDE + MR^-2 + Sequence Bootstrap
+# 3) Faz 2: Resmi val (1,144 kare, 17 video) veya bağımsız video_thermal_test (3,749 kare, 8 video) değerlendirmesi
+# Not: --drive-out argümanı model klasörlerini (baselines_1_official_50ep/, run_v6_1_official_50ep/, run_v5_2_2_1_clean_50ep/)
+# barındıran üst dizini göstermelidir (Colab Google Drive'da: --drive-out "/content/drive/MyDrive/TermalHDR_Colab_Outputs").
+# Eğitimde üretilen split_manifest.json ile train ∩ val = 0, train ∩ test = 0, val ∩ test = 0 ve checkpoint SHA256 doğrulanır.
 python scripts/eval_literature_final.py \
   --data-root data/FLIR_ADAS_v2 \
   --drive-out outputs \
   --registry official \
   --eval-split val \
   --sequence-bootstrap \
-  --out-dir results/official_literature_eval
+  --out-dir results/official_literature_eval_val
+
+# 4) Ön-kayıtlı tek seferlik bağımsız final sınavı (video_thermal_test: 3,749 kare, 8 video; birincil last.pt + ikincil best_molrp.pt)
+python scripts/eval_literature_final.py \
+  --data-root data/FLIR_ADAS_v2 \
+  --drive-out "/content/drive/MyDrive/TermalHDR_Colab_Outputs" \
+  --registry official \
+  --models 8bit_jpg_1_ep50,8bit_minmax_1_ep50,v5_2_2_1_ep50,v6_1_ep50,8bit_jpg_1_molrp,8bit_minmax_1_molrp,v5_2_2_1_molrp,v6_1_molrp \
+  --eval-split test \
+  --sequence-bootstrap \
+  --out-dir results/official_literature_eval_test
 ```
 
 ---

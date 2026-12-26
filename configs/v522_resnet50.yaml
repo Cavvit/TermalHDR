@@ -50,7 +50,7 @@ hdr_layer:
   init_proj_mode: spectral
   proj_decorr_weight: 0.5
   rgb_corr_weight: 8.0
-  # v5.2 Plateau Floor + Gain-Only DR-Gate (COCO pretrained backbone ile 50 epoch)
+  # v5.2 Plateau Floor + Gain-Only DR-Gate (ImageNet pretrained ResNet-50 backbone ile 50 epoch; FPN/RPN/ROI sıfırdan)
   use_plateau_floor: true
   init_span_floor: 700.0
   pmf_plateau_max: 0.08

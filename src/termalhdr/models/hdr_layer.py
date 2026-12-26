@@ -896,7 +896,7 @@ class LearnableYChromaHDR(nn.Module):
       - v5.2.2 highlight_tail (log P99+) injected cleanly into Luminance (Y)
       - Learnable bounded 6-anchor Soft-Ironbow 3D color curve (Cr, Cb)
         so all 3 RGB channels move harmoniously without splitting objects.
-    ~30 learnable parameters (~8.5 ms on GTX 1660 Ti FP32; see LearnableYChromaHDRv61 for <2 ms).
+    ~30 learnable parameters (~8.5 ms on GTX 1660 Ti FP32; see LearnableYChromaHDRv61 for ~5.73 ms).
     """
 
     _SOFT_IRONBOW_ANCHORS = [
@@ -1247,7 +1247,7 @@ class LearnableYChromaHDRv61(nn.Module):
       3. Widens saturated parameter bounds (span_floor up to 2500 DN, detail_gain up to 0.65,
          dr_gate_tau in [150, 2500] DN) with calmer narrow-DR residual gating (min_scale=0.15).
       4. Vectorizes batched histogram/CDF (no Python batch loop / torch.histc) and uses
-         4x4 strided subsampling for single-pass quantiles (<2 ms GPU frontend latency).
+         4x4 strided subsampling for single-pass quantiles (~5.73 ms on GTX 1660 Ti at 512x640 FP32).
     29 learnable parameters; regularization_loss() is pre-scaled by palette_reg_weight.
     """
 

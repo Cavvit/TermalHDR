@@ -51,47 +51,61 @@ def compute_map_metrics(
     ground_truths: Sequence[Dict[str, np.ndarray]],
     num_classes: int,
 ) -> Dict[str, float]:
-    """Compute COCO-style mAP@0.5 and mAP@0.5:0.95 over predicted & GT boxes."""
+    """Compute 101-point COCO-style mAP@0.5 and mAP@0.5:0.95 over predicted & GT boxes."""
     iou_thresholds = np.linspace(0.50, 0.95, 10)
-    aps_per_iou: List[float] = []
-    ap50_per_class: List[float] = []
+    aps_by_thr: List[List[float]] = [[] for _ in range(len(iou_thresholds))]
 
-    for iou_thr in iou_thresholds:
-        class_aps: List[float] = []
-        for cls_id in range(1, num_classes + 1):
-            gt_by_img: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
-            total_gt = 0
-            preds_for_cls: List[Tuple[float, int, np.ndarray]] = []
+    for cls_id in range(1, num_classes + 1):
+        gt_len_by_img: Dict[int, int] = {}
+        iou_mat_by_img: Dict[int, np.ndarray] = {}
+        total_gt = 0
+        preds_for_cls: List[Tuple[float, int, int]] = []
 
-            for img_idx, (pred, gt) in enumerate(zip(predictions, ground_truths)):
-                gt_mask = gt["labels"] == cls_id
-                gt_boxes = gt["boxes"][gt_mask]
-                gt_by_img[img_idx] = (gt_boxes, np.zeros(len(gt_boxes), dtype=bool))
-                total_gt += len(gt_boxes)
+        for img_idx, (pred, gt) in enumerate(zip(predictions, ground_truths)):
+            gt_mask = gt["labels"] == cls_id
+            gt_boxes = gt["boxes"][gt_mask]
+            n_g = len(gt_boxes)
+            gt_len_by_img[img_idx] = n_g
+            total_gt += n_g
 
-                pred_mask = pred["labels"] == cls_id
-                for box, score in zip(pred["boxes"][pred_mask], pred["scores"][pred_mask]):
-                    preds_for_cls.append((float(score), img_idx, box))
+            pred_mask = pred["labels"] == cls_id
+            p_boxes = pred["boxes"][pred_mask]
+            p_scores = pred["scores"][pred_mask]
+            if len(p_boxes) > 0:
+                if n_g > 0:
+                    iou_mat_by_img[img_idx] = _box_iou_np(p_boxes, gt_boxes)
+                for local_pi, score in enumerate(p_scores):
+                    preds_for_cls.append((float(score), img_idx, local_pi))
 
-            if total_gt == 0:
-                continue
+        if total_gt == 0:
+            continue
 
-            if not preds_for_cls:
-                class_aps.append(0.0)
-                continue
+        if not preds_for_cls:
+            for t_idx in range(len(iou_thresholds)):
+                aps_by_thr[t_idx].append(0.0)
+            continue
 
-            preds_for_cls.sort(key=lambda x: x[0], reverse=True)
-            tp = np.zeros(len(preds_for_cls), dtype=np.float32)
-            fp = np.zeros(len(preds_for_cls), dtype=np.float32)
+        preds_for_cls.sort(key=lambda x: x[0], reverse=True)
+        n_preds = len(preds_for_cls)
 
-            for i, (_, img_idx, pbox) in enumerate(preds_for_cls):
-                gt_boxes, matched = gt_by_img[img_idx]
-                if len(gt_boxes) == 0:
+        for t_idx, iou_thr in enumerate(iou_thresholds):
+            matched_by_img = {
+                img_idx: np.zeros(n_g, dtype=bool)
+                for img_idx, n_g in gt_len_by_img.items()
+                if n_g > 0
+            }
+            tp = np.zeros(n_preds, dtype=np.float32)
+            fp = np.zeros(n_preds, dtype=np.float32)
+
+            for i, (_, img_idx, local_pi) in enumerate(preds_for_cls):
+                if gt_len_by_img[img_idx] == 0:
                     fp[i] = 1.0
                     continue
-                ious = _box_iou_np(pbox[None, :], gt_boxes)[0]
-                best_j = int(np.argmax(ious))
-                if ious[best_j] >= iou_thr and not matched[best_j]:
+                matched = matched_by_img[img_idx]
+                ious = iou_mat_by_img[img_idx][local_pi]
+                ious_masked = np.where(matched, -1.0, ious)
+                best_j = int(np.argmax(ious_masked))
+                if ious_masked[best_j] >= iou_thr:
                     tp[i] = 1.0
                     matched[best_j] = True
                 else:
@@ -101,17 +115,13 @@ def compute_map_metrics(
             fp_cum = np.cumsum(fp)
             recalls = tp_cum / max(total_gt, 1)
             precisions = tp_cum / np.maximum(tp_cum + fp_cum, 1e-9)
-            class_aps.append(_compute_ap_101(recalls, precisions))
+            aps_by_thr[t_idx].append(_compute_ap_101(recalls, precisions))
 
-        mean_ap = float(np.mean(class_aps)) if class_aps else 0.0
-        aps_per_iou.append(mean_ap)
-        if abs(iou_thr - 0.50) < 1e-6:
-            ap50_per_class = class_aps
-
+    aps_per_iou = [float(np.mean(c_aps)) if c_aps else 0.0 for c_aps in aps_by_thr]
     return {
         "mAP@0.5": float(aps_per_iou[0]) if aps_per_iou else 0.0,
         "mAP@0.5:0.95": float(np.mean(aps_per_iou)) if aps_per_iou else 0.0,
-        "evaluated_classes": len(ap50_per_class),
+        "evaluated_classes": len(aps_by_thr[0]),
     }
 
 
@@ -160,6 +170,10 @@ def compute_lrp_metrics(
                 preds_cls.append((float(score), img_idx, box))
 
         if total_gt == 0:
+            n_fp = sum(1 for sc, _, _ in preds_cls if sc >= fixed_conf)
+            micro_fp += n_fp
+            if is_vru:
+                vru_fp += n_fp
             continue
 
         if not preds_cls:
@@ -181,10 +195,11 @@ def compute_lrp_metrics(
             if len(gboxes) == 0:
                 continue
             ious = _box_iou_np(pbox[None, :], gboxes)[0]
-            best_j = int(np.argmax(ious))
-            if ious[best_j] >= iou_threshold and not matched[best_j]:
+            ious_masked = np.where(matched, -1.0, ious)
+            best_j = int(np.argmax(ious_masked))
+            if ious_masked[best_j] >= iou_threshold:
                 is_tp[i] = 1
-                loc_err[i] = 1.0 - float(ious[best_j])
+                loc_err[i] = 1.0 - float(ious_masked[best_j])
                 matched[best_j] = True
 
         k_fixed = int(np.sum(scores_arr >= fixed_conf))

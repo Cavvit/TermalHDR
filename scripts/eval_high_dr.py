@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import sys
@@ -38,7 +39,18 @@ from termalhdr.eval.metrics import (
 from termalhdr.models import build_detector_experiment
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train_compare import split_ids_by_sequence  # noqa: E402
+from train_compare import extract_video_sequence_id, split_ids_by_sequence  # noqa: E402
+
+
+def _sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(chunk_size)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _build_aligned_val_datasets(
@@ -49,6 +61,7 @@ def _build_aligned_val_datasets(
     max_val: Optional[int] = None,
     split_mode: str = "frame",
     eval_split: str = "auto",
+    skip_empty: bool = False,
 ) -> Tuple[Dict[str, torch.utils.data.Dataset], Dict[str, List[dict]], List[str]]:
     """Replicate exact common-image_id validation/test split logic from scripts/train_compare.py."""
     unique_modes = list(dict.fromkeys(("16bit" if v == "hdr_irnet" else v) for v in variants))
@@ -83,6 +96,7 @@ def _build_aligned_val_datasets(
                 mode=dm,
                 target_classes=class_names if class_names else target_classes,
                 max_samples=None,
+                skip_empty=skip_empty,
                 tiff_dir=splits[split_key].tiff_dir,
                 coco_json=splits[split_key].coco_json,
             )
@@ -518,11 +532,12 @@ def format_markdown_summary(
     slice_order: Sequence[str],
     cutoffs: Dict[str, float],
     tag: str,
+    eval_split: str = "val",
 ) -> str:
     lines = [
-        f"# TermalHDR High-DR Alt-Küme Değerlendirmesi (`*_{tag}.pt`)",
+        f"# TermalHDR High-DR Alt-Küme Değerlendirmesi (`*_{tag}.pt`, split=`{eval_split}`)",
         "",
-        "## Dinamik Aralık Eşikleri (16-bit Val Seti)",
+        f"## Dinamik Aralık Eşikleri (16-bit `{eval_split}` Seti)",
         f"- `dr_full = max - min`: P50=`{cutoffs['dr_full_p50']:.0f}`, P80 (Top %20)=`{cutoffs['dr_full_p80']:.0f}`, P90 (Top %10)=`{cutoffs['dr_full_p90']:.0f}` DN",
         f"- `dr_robust = P99.5 - P0.5`: P80 (Top %20)=`{cutoffs['dr_robust_p80']:.0f}` DN",
         f"- `hotspot_ratio = (max - P99)/(P99 - P1)`: P80 (Top %20)=`{cutoffs['hotspot_ratio_p80']:.3f}`, P90 (Top %10)=`{cutoffs['hotspot_ratio_p90']:.3f}`",
@@ -612,7 +627,10 @@ def run_high_dr_eval(
     baseline_ckpt_dir: Optional[Path] = None,
     split_mode: str = "sequence",
     eval_split: str = "auto",
+    skip_empty: bool = False,
 ) -> None:
+    if eval_split == "test" and skip_empty:
+        raise ValueError("skip_empty=True is forbidden when eval_split='test'; all 3,749 frames must be evaluated.")
     cfg = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     proj_cfg = cfg.get("project", {})
     data_cfg = cfg.get("data", {})
@@ -642,6 +660,7 @@ def run_high_dr_eval(
         max_val=max_val,
         split_mode=split_mode,
         eval_split=eval_split,
+        skip_empty=skip_empty,
     )
     val_id_to_pos: Dict[str, Dict[int, int]] = {
         v: {int(s["image_id"]): idx for idx, s in enumerate(samples)}
@@ -651,6 +670,21 @@ def run_high_dr_eval(
 
     # Ensure we always compute DR stats from 16bit samples
     val_16_samples = val_samples_map.get("hdr_irnet") or val_samples_map["_16bit_ref"]
+    expected_ids = {int(s["image_id"]) for s in val_16_samples}
+    id_to_seq = {
+        int(s["image_id"]): extract_video_sequence_id(str(s.get("file_name", "")))
+        for s in val_16_samples
+    }
+    n_empty_frames = sum(1 for s in val_16_samples if len(s.get("objects", [])) == 0)
+    print(
+        f"[INFO] Split='{eval_split}' (skip_empty={skip_empty}): {len(expected_ids)} kare "
+        f"({n_empty_frames} boş kare, {len(set(id_to_seq.values()))} video sekansı)"
+    )
+    if eval_split == "test":
+        assert len(expected_ids) == 3749 and len(set(id_to_seq.values())) == 8, (
+            f"Official video_thermal_test integrity check failed: expected 3749 frames and 8 videos, "
+            f"got {len(expected_ids)} frames and {len(set(id_to_seq.values()))} videos."
+        )
 
     dr_rows = compute_val_dr_stats(val_16_samples)
     slices, cutoffs = build_dr_slices(dr_rows)
@@ -695,6 +729,13 @@ def run_high_dr_eval(
                     f"Checkpoint bulunamadı: {ckpt_path} (baseline_ckpt_dir={baseline_ckpt_dir})"
                 )
 
+            ckpt_sha256 = _sha256_file(ckpt_path)
+            cache_meta = {
+                "eval_split": eval_split,
+                "ckpt_sha256": ckpt_sha256,
+                "skip_empty": bool(skip_empty),
+                "n_frames": len(expected_ids),
+            }
             pred_cache_path = out_dir / f"_preds_cache_{v}_{tag}.pt"
             model, _ = build_detector_experiment(
                 variant=v,
@@ -711,13 +752,36 @@ def run_high_dr_eval(
             model.load_state_dict(state)
             model.to(device)
 
+            cache_valid = False
             if pred_cache_path.exists():
                 cached = torch.load(pred_cache_path, map_location="cpu", weights_only=False)
-                preds_by_id = cached["preds_by_id"]
-                gts_by_id = cached["gts_by_id"]
-                fps = float(cached["fps"])
-                print(f"  [{v}_{tag}] önbellekten yüklendi: {len(preds_by_id)} kare | {fps:.1f} FPS", flush=True)
-            else:
+                c_preds = cached.get("preds_by_id", {}) if isinstance(cached, dict) else {}
+                c_gts = cached.get("gts_by_id", {}) if isinstance(cached, dict) else {}
+                c_meta = cached.get("meta") if isinstance(cached, dict) else None
+                if (
+                    isinstance(c_meta, dict)
+                    and set(c_preds.keys()) == expected_ids
+                    and set(c_gts.keys()) == expected_ids
+                    and c_meta.get("eval_split") == eval_split
+                    and c_meta.get("ckpt_sha256") == ckpt_sha256
+                    and c_meta.get("skip_empty") is bool(skip_empty)
+                ):
+                    preds_by_id = c_preds
+                    gts_by_id = c_gts
+                    fps = float(cached["fps"])
+                    cache_valid = True
+                    print(
+                        f"  [{v}_{tag}] önbellekten yüklendi (sha256={ckpt_sha256[:12]}): "
+                        f"{len(preds_by_id)} kare | {fps:.1f} FPS",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"  [WARN] [{v}_{tag}] önbellek meta/ID uyuşmazlığı, yeniden hesaplanıyor...",
+                        flush=True,
+                    )
+
+            if not cache_valid:
                 t0 = time.perf_counter()
                 preds_by_id, gts_by_id, fps = collect_predictions(
                     model,
@@ -726,8 +790,15 @@ def run_high_dr_eval(
                     device=device,
                     batch_size=batch_size,
                 )
-                torch.save({"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps}, pred_cache_path)
-                print(f"  [{v}_{tag}] inference bitti: {len(preds_by_id)} kare | {fps:.1f} FPS ({time.perf_counter()-t0:.1f}s)", flush=True)
+                torch.save(
+                    {"preds_by_id": preds_by_id, "gts_by_id": gts_by_id, "fps": fps, "meta": cache_meta},
+                    pred_cache_path,
+                )
+                print(
+                    f"  [{v}_{tag}] inference bitti (sha256={ckpt_sha256[:12]}): "
+                    f"{len(preds_by_id)} kare | {fps:.1f} FPS ({time.perf_counter()-t0:.1f}s)",
+                    flush=True,
+                )
 
             preds_map[v] = preds_by_id
             gts_ref = gts_by_id
@@ -759,7 +830,9 @@ def run_high_dr_eval(
         (out_dir / f"high_dr_results_{tag}.json").write_text(
             json.dumps(payload, indent=2), encoding="utf-8"
         )
-        summary_md = format_markdown_summary(slice_results, variants, slice_order, cutoffs, tag)
+        summary_md = format_markdown_summary(
+            slice_results, variants, slice_order, cutoffs, tag, eval_split=eval_split
+        )
         (out_dir / f"high_dr_summary_{tag}.md").write_text(summary_md, encoding="utf-8")
         save_slice_comparison_plot(
             slice_results, variants, slice_order, tag, out_dir / f"high_dr_comparison_{tag}.png"
@@ -810,6 +883,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="Evaluation split ('val' for official images_thermal_val, 'test' for video_thermal_test)",
     )
     parser.add_argument("--split-mode", type=str, default="sequence", choices=["sequence", "frame"])
+    parser.add_argument("--skip-empty", action="store_true", help="Skip 0-GT frames (default False: keep empty frames)")
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--max-val", type=int, default=None)
     args = parser.parse_args(argv)
@@ -830,6 +904,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         baseline_ckpt_dir=args.baseline_ckpt_dir,
         split_mode=args.split_mode,
         eval_split=args.eval_split,
+        skip_empty=bool(args.skip_empty),
     )
     return 0
 

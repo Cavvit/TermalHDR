@@ -1,0 +1,76 @@
+[11:23:49] === TermalHDR Final Literature Eval START | Device=cuda | Models=12 ===
+[11:23:49] Models: 8bit_jpg_1_best, 8bit_jpg_1_molrp, 8bit_jpg_1_ep50, 8bit_minmax_1_best, 8bit_minmax_1_molrp, 8bit_minmax_1_ep50, v6_1_best, v6_1_molrp, v6_1_ep50, v5_2_2_1_best, v5_2_2_1_molrp, v5_2_2_1_ep50
+[11:23:49] OutDir: C:\Users\cavit\TermalHDR\results\official_literature_eval_val
+[11:23:50] Eval split (arg=val, resolved=val, skip_empty=False) ready: 1144 frames (19 empty frames, 17 sequences, 19 time-blocks @ ~125f) | classes=['person', 'bike', 'car', 'motor', 'bus', 'truck', 'light', 'sign']
+[11:23:50] Computing 16-bit DR stats from raw TIFFs...
+[11:24:15]   Slice all_val             : 1144 frames across 17/17 videos [video-57kWWRyeqqHs3Byei:184(16.1%), video-JhYLiFCieHQHaY8o7:170(14.9%), video-Qk8msXvMopoYNDdco:132(11.5%), video-zp8ed5vPKfAJ2fKWh:129(11.3%), video-kBvcuDMtYv2Z4kmXi:111(9.7%), video-M3RnGhMTucGPeqziZ:88(7.7%), video-nMfT5vK8MfEEjQ44W:80(7.0%), video-YQpCvGJxowy9uhkCw:42(3.7%), video-AP7PvpujjZZGLnsJt:39(3.4%), video-k5bTJAiyEgHismN7Y:36(3.1%), video-mKfYgxHA8ZZmXvw56:36(3.1%), video-qymmXK6iWMStjBiLf:25(2.2%), video-u4wQrdwdNJzdq7pXY:18(1.6%), video-CcyAxT5682LqWZtBv:15(1.3%), video-KBSpgyBNLpCNTsqtG:15(1.3%), video-WcRvuoSJHRxDoTmaT:15(1.3%), video-zNdAaaFeDJs27cYb7:9(0.8%)]
+[11:24:15]   Slice normal_dr_bottom50  :  572 frames across 17/17 videos [video-JhYLiFCieHQHaY8o7:119(20.8%), video-kBvcuDMtYv2Z4kmXi:76(13.3%), video-Qk8msXvMopoYNDdco:74(12.9%), video-nMfT5vK8MfEEjQ44W:61(10.7%), video-zp8ed5vPKfAJ2fKWh:55(9.6%), video-57kWWRyeqqHs3Byei:33(5.8%), video-k5bTJAiyEgHismN7Y:29(5.1%), video-mKfYgxHA8ZZmXvw56:27(4.7%), video-u4wQrdwdNJzdq7pXY:18(3.1%), video-qymmXK6iWMStjBiLf:16(2.8%), video-CcyAxT5682LqWZtBv:15(2.6%), video-KBSpgyBNLpCNTsqtG:15(2.6%), video-YQpCvGJxowy9uhkCw:11(1.9%), video-zNdAaaFeDJs27cYb7:8(1.4%), video-WcRvuoSJHRxDoTmaT:7(1.2%), video-AP7PvpujjZZGLnsJt:6(1.1%), video-M3RnGhMTucGPeqziZ:2(0.3%)]
+[11:24:15]   Slice high_dr_top20       :  229 frames across 13/17 videos [video-57kWWRyeqqHs3Byei:68(29.7%), video-JhYLiFCieHQHaY8o7:48(21.0%), video-zp8ed5vPKfAJ2fKWh:40(17.5%), video-Qk8msXvMopoYNDdco:24(10.5%), video-AP7PvpujjZZGLnsJt:14(6.1%), video-kBvcuDMtYv2Z4kmXi:9(3.9%), video-mKfYgxHA8ZZmXvw56:6(2.6%), video-nMfT5vK8MfEEjQ44W:6(2.6%), video-YQpCvGJxowy9uhkCw:5(2.2%), video-WcRvuoSJHRxDoTmaT:3(1.3%), video-M3RnGhMTucGPeqziZ:2(0.9%), video-k5bTJAiyEgHismN7Y:2(0.9%), video-qymmXK6iWMStjBiLf:2(0.9%)]
+[11:24:15]   Slice high_dr_top10       :  115 frames across 11/17 videos [video-JhYLiFCieHQHaY8o7:46(40.0%), video-zp8ed5vPKfAJ2fKWh:28(24.4%), video-57kWWRyeqqHs3Byei:24(20.9%), video-mKfYgxHA8ZZmXvw56:5(4.3%), video-Qk8msXvMopoYNDdco:3(2.6%), video-AP7PvpujjZZGLnsJt:2(1.7%), video-k5bTJAiyEgHismN7Y:2(1.7%), video-qymmXK6iWMStjBiLf:2(1.7%), video-M3RnGhMTucGPeqziZ:1(0.9%), video-WcRvuoSJHRxDoTmaT:1(0.9%), video-kBvcuDMtYv2Z4kmXi:1(0.9%)]
+[11:24:15]   Slice robust_hdr_top20    :  229 frames across 6/17 videos [video-M3RnGhMTucGPeqziZ:87(38.0%), video-zp8ed5vPKfAJ2fKWh:72(31.4%), video-YQpCvGJxowy9uhkCw:39(17.0%), video-nMfT5vK8MfEEjQ44W:17(7.4%), video-57kWWRyeqqHs3Byei:10(4.4%), video-AP7PvpujjZZGLnsJt:4(1.8%)]
+[11:24:15]   Slice hotspot_top20       :  229 frames across 12/17 videos [video-JhYLiFCieHQHaY8o7:81(35.4%), video-kBvcuDMtYv2Z4kmXi:46(20.1%), video-Qk8msXvMopoYNDdco:31(13.5%), video-mKfYgxHA8ZZmXvw56:24(10.5%), video-57kWWRyeqqHs3Byei:22(9.6%), video-k5bTJAiyEgHismN7Y:12(5.2%), video-KBSpgyBNLpCNTsqtG:3(1.3%), video-WcRvuoSJHRxDoTmaT:3(1.3%), video-qymmXK6iWMStjBiLf:3(1.3%), video-AP7PvpujjZZGLnsJt:2(0.9%), video-CcyAxT5682LqWZtBv:1(0.4%), video-zNdAaaFeDJs27cYb7:1(0.4%)]
+[11:24:15]   Slice hotspot_top10       :  115 frames across 8/17 videos [video-JhYLiFCieHQHaY8o7:62(53.9%), video-mKfYgxHA8ZZmXvw56:17(14.8%), video-kBvcuDMtYv2Z4kmXi:16(13.9%), video-Qk8msXvMopoYNDdco:11(9.6%), video-k5bTJAiyEgHismN7Y:6(5.2%), video-KBSpgyBNLpCNTsqtG:1(0.9%), video-WcRvuoSJHRxDoTmaT:1(0.9%), video-qymmXK6iWMStjBiLf:1(0.9%)]
+[11:24:28] [1/12] 8bit_jpg_1_best  | ckpt=baselines_1_official_50ep/8bit_jpg_best.pt | sha256=f5232c963a99a919ebacb920179b306f64326359f07974f582541b6c75cf0e25
+[11:24:28] [1/12] 8bit_jpg_1_best  | Running GPU inference (8bit_jpg_best.pt, sha256=f5232c963a99)...
+[11:27:46] [1/12] 8bit_jpg_1_best  | SAVED 8bit_jpg_1_best.pt (sha256=f5232c963a99) | 5.8 FPS (197.8s)
+[11:28:02] [2/12] 8bit_jpg_1_molrp | ckpt=baselines_1_official_50ep/8bit_jpg_best_molrp.pt | sha256=b287019f367dc5f7a520025a26b498f54279e180670701f5d19c37744f8355f8
+[11:28:02] [2/12] 8bit_jpg_1_molrp | Running GPU inference (8bit_jpg_best_molrp.pt, sha256=b287019f367d)...
+[11:31:11] [2/12] 8bit_jpg_1_molrp | SAVED 8bit_jpg_1_molrp.pt (sha256=b287019f367d) | 6.1 FPS (189.5s)
+[11:31:26] [3/12] 8bit_jpg_1_ep50  | ckpt=baselines_1_official_50ep/8bit_jpg_last.pt | sha256=26d7849ea6c6e475dee1eb1e47510eadb889cc8da7e12fc74fe242aba67ac6a6
+[11:31:26] [3/12] 8bit_jpg_1_ep50  | Running GPU inference (8bit_jpg_last.pt, sha256=26d7849ea6c6)...
+[11:34:37] [3/12] 8bit_jpg_1_ep50  | SAVED 8bit_jpg_1_ep50.pt (sha256=26d7849ea6c6) | 6.1 FPS (190.6s)
+[11:34:49] [4/12] 8bit_minmax_1_best | ckpt=baselines_1_official_50ep/8bit_minmax_best.pt | sha256=374dca377ff7c82932aeec10f2313e0e017494a3fef2f11a7212622cc3d70185
+[11:34:49] [4/12] 8bit_minmax_1_best | Running GPU inference (8bit_minmax_best.pt, sha256=374dca377ff7)...
+[11:38:06] [4/12] 8bit_minmax_1_best | SAVED 8bit_minmax_1_best.pt (sha256=374dca377ff7) | 5.9 FPS (196.8s)
+[11:38:20] [5/12] 8bit_minmax_1_molrp | ckpt=baselines_1_official_50ep/8bit_minmax_best_molrp.pt | sha256=48fb6676dbc511bb2cd40152f40efb4a9ed96975398860929b8ebd64583f9147
+[11:38:20] [5/12] 8bit_minmax_1_molrp | Running GPU inference (8bit_minmax_best_molrp.pt, sha256=48fb6676dbc5)...
+[11:41:39] [5/12] 8bit_minmax_1_molrp | SAVED 8bit_minmax_1_molrp.pt (sha256=48fb6676dbc5) | 5.8 FPS (198.2s)
+[11:41:53] [6/12] 8bit_minmax_1_ep50 | ckpt=baselines_1_official_50ep/8bit_minmax_last.pt | sha256=cd4dbc83128f5db9c156ced6a863567efba44d43e45c8f68cb5e4de64170bac6
+[11:41:53] [6/12] 8bit_minmax_1_ep50 | Running GPU inference (8bit_minmax_last.pt, sha256=cd4dbc83128f)...
+[11:45:11] [6/12] 8bit_minmax_1_ep50 | SAVED 8bit_minmax_1_ep50.pt (sha256=cd4dbc83128f) | 5.8 FPS (197.4s)
+[11:45:11] [7/12] v6_1_best        | ckpt=run_v6_1_official_50ep/hdr_irnet_best.pt | sha256=b7ae69a22392bd6034503c2d67aaecadbd90249ecf70a7313dd34970f01510b9
+[11:45:11] [7/12] v6_1_best        | Running GPU inference (hdr_irnet_best.pt, sha256=b7ae69a22392)...
+[11:48:27] [7/12] v6_1_best        | SAVED v6_1_best.pt (sha256=b7ae69a22392) | 5.9 FPS (195.4s)
+[11:48:27] [8/12] v6_1_molrp       | ckpt=run_v6_1_official_50ep/hdr_irnet_best_molrp.pt | sha256=9a0b220bb6e6f88bf1600188b1e62b66b1a7ce8315fca19d002878ac28467839
+[11:48:27] [8/12] v6_1_molrp       | Running GPU inference (hdr_irnet_best_molrp.pt, sha256=9a0b220bb6e6)...
+[11:51:43] [8/12] v6_1_molrp       | SAVED v6_1_molrp.pt (sha256=9a0b220bb6e6) | 5.9 FPS (195.6s)
+[11:51:43] [9/12] v6_1_ep50        | ckpt=run_v6_1_official_50ep/hdr_irnet_last.pt | sha256=28329feafee6dbf45d1018ca9180c35d30749b5b24db2f27444c7c0bdb778bed
+[11:51:43] [9/12] v6_1_ep50        | Running GPU inference (hdr_irnet_last.pt, sha256=28329feafee6)...
+[11:54:59] [9/12] v6_1_ep50        | SAVED v6_1_ep50.pt (sha256=28329feafee6) | 5.9 FPS (196.0s)
+[11:55:11] [10/12] v5_2_2_1_best    | ckpt=run_v5_2_2_1_clean_50ep/hdr_irnet_best.pt | sha256=bf7c9ebd8b463c157baa0f0d51c331e1132b65facc77d1b1c2ccc8123a395647
+[11:55:11] [10/12] v5_2_2_1_best    | Running GPU inference (hdr_irnet_best.pt, sha256=bf7c9ebd8b46)...
+[11:58:40] [10/12] v5_2_2_1_best    | SAVED v5_2_2_1_best.pt (sha256=bf7c9ebd8b46) | 5.5 FPS (209.4s)
+[11:58:53] [11/12] v5_2_2_1_molrp   | ckpt=run_v5_2_2_1_clean_50ep/hdr_irnet_best_molrp.pt | sha256=b89021fbdc4e0fe7e9cce3424e9b8a6041f1ac38949fc053427446ef79f363dd
+[11:58:53] [11/12] v5_2_2_1_molrp   | Running GPU inference (hdr_irnet_best_molrp.pt, sha256=b89021fbdc4e)...
+[12:02:18] [11/12] v5_2_2_1_molrp   | SAVED v5_2_2_1_molrp.pt (sha256=b89021fbdc4e) | 5.6 FPS (205.9s)
+[12:02:31] [12/12] v5_2_2_1_ep50    | ckpt=run_v5_2_2_1_clean_50ep/hdr_irnet_last.pt | sha256=79264f0d6bcf31ff20656894122a1f8525446e403d5e8538ce56d03efce5edd8
+[12:02:31] [12/12] v5_2_2_1_ep50    | Running GPU inference (hdr_irnet_last.pt, sha256=79264f0d6bcf)...
+[12:06:00] [12/12] v5_2_2_1_ep50    | SAVED v5_2_2_1_ep50.pt (sha256=79264f0d6bcf) | 5.5 FPS (209.0s)
+[12:06:00] === STAGE B: Computing Literature Metrics (COCO, LRP, TIDE, LAMR, Bootstrap) ===
+[12:11:41]   Scored slice all_val              (1144 frames) in 340.7s
+[12:14:13]   Scored slice normal_dr_bottom50   ( 572 frames) in 152.2s
+[12:15:27]   Scored slice high_dr_top20        ( 229 frames) in 74.2s
+[12:16:08]   Scored slice high_dr_top10        ( 115 frames) in 40.5s
+[12:17:00]   Scored slice robust_hdr_top20     ( 229 frames) in 52.3s
+[12:18:20]   Scored slice hotspot_top20        ( 229 frames) in 80.0s
+[12:18:59]   Scored slice hotspot_top10        ( 115 frames) in 39.4s
+[12:55:50] Per-video breakdown & LOVO/sign-flip done (17 videos, 204 rows in 2210.9s)
+[12:55:50]   [Video v6_1_best_vs_8bit_jpg_1_best] mAP50 wins=8/17 (Δ=-0.580, sign-flip p=0.63684) | uLRP@0.50 wins=9/17 (Δ=-0.602, sign-flip p=0.79208)
+[12:55:50]   [Video v6_1_best_vs_8bit_minmax_1_best] mAP50 wins=7/17 (Δ=-0.878, sign-flip p=0.61044) | uLRP@0.50 wins=12/17 (Δ=+0.733, sign-flip p=0.2159)
+[12:55:50]   [Video v6_1_best_vs_v5_2_2_1_best] mAP50 wins=8/17 (Δ=-0.770, sign-flip p=0.6835) | uLRP@0.50 wins=11/17 (Δ=-0.034, sign-flip p=0.98807)
+[12:55:50]   [Video v6_1_molrp_vs_8bit_jpg_1_molrp] mAP50 wins=13/17 (Δ=+0.889, sign-flip p=0.72046) | uLRP@0.50 wins=2/17 (Δ=-1.305, sign-flip p=0.0163)
+[12:55:50]   [Video v6_1_molrp_vs_8bit_minmax_1_molrp] mAP50 wins=8/17 (Δ=+0.781, sign-flip p=0.6734) | uLRP@0.50 wins=7/17 (Δ=-1.129, sign-flip p=0.11842)
+[12:55:50]   [Video v6_1_molrp_vs_v5_2_2_1_molrp] mAP50 wins=8/17 (Δ=+0.966, sign-flip p=0.5218) | uLRP@0.50 wins=2/17 (Δ=-1.790, sign-flip p=0.00015)
+[12:55:50]   [Video v6_1_ep50_vs_8bit_jpg_1_ep50] mAP50 wins=11/17 (Δ=-0.408, sign-flip p=0.89758) | uLRP@0.50 wins=12/17 (Δ=+0.426, sign-flip p=0.14345)
+[12:55:50]   [Video v6_1_ep50_vs_8bit_minmax_1_ep50] mAP50 wins=10/17 (Δ=+0.107, sign-flip p=0.96001) | uLRP@0.50 wins=13/17 (Δ=+0.729, sign-flip p=0.08624)
+[12:55:50]   [Video v6_1_ep50_vs_v5_2_2_1_ep50] mAP50 wins=10/17 (Δ=+1.450, sign-flip p=0.34628) | uLRP@0.50 wins=4/17 (Δ=-1.088, sign-flip p=0.09145)
+[12:55:50]   [Video v5_2_2_1_best_vs_8bit_jpg_1_best] mAP50 wins=8/17 (Δ=+0.191, sign-flip p=0.88608) | uLRP@0.50 wins=5/17 (Δ=-0.567, sign-flip p=0.38496)
+[12:55:50]   [Video v5_2_2_1_best_vs_8bit_minmax_1_best] mAP50 wins=10/17 (Δ=-0.108, sign-flip p=0.91228) | uLRP@0.50 wins=9/17 (Δ=+0.768, sign-flip p=0.18591)
+[12:55:50]   [Video v5_2_2_1_molrp_vs_8bit_jpg_1_molrp] mAP50 wins=11/17 (Δ=-0.076, sign-flip p=0.96216) | uLRP@0.50 wins=7/17 (Δ=+0.485, sign-flip p=0.47176)
+[12:55:50]   [Video v5_2_2_1_molrp_vs_8bit_minmax_1_molrp] mAP50 wins=9/17 (Δ=-0.185, sign-flip p=0.92081) | uLRP@0.50 wins=10/17 (Δ=+0.661, sign-flip p=0.27873)
+[12:55:50]   [Video v5_2_2_1_ep50_vs_8bit_jpg_1_ep50] mAP50 wins=6/17 (Δ=-1.859, sign-flip p=0.18135) | uLRP@0.50 wins=14/17 (Δ=+1.514, sign-flip p=0.00656)
+[12:55:50]   [Video v5_2_2_1_ep50_vs_8bit_minmax_1_ep50] mAP50 wins=4/17 (Δ=-1.343, sign-flip p=0.47371) | uLRP@0.50 wins=14/17 (Δ=+1.817, sign-flip p=0.00549)
+[12:56:29] Paired Bootstrap done (15 pairs x 4 slices, B=1000, primary_unit=sequence + time_block@125f)
+[12:56:29] Saved JSON, CSV, and Markdown summary.
+[12:56:35] Saved fig1..fig5 in C:\Users\cavit\TermalHDR\results\official_literature_eval_val
+[12:56:35] === ALL DONE in 3035.3s (Stage B) ===

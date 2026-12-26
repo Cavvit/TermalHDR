@@ -507,3 +507,409 @@ def test_sequence_disjoint_split_and_cluster_bootstrap() -> None:
     assert res["n_clusters"] == 2
     assert res["n_frames"] == 20
 
+
+def test_lrp_total_gt_zero_counts_false_positives_in_micro_and_vru() -> None:
+    import eval_literature_final
+    from termalhdr.eval.metrics import compute_lrp_metrics as pkg_compute_lrp
+
+    # person (id=1, VRU): 1 GT + 1 perfect TP (0.90)
+    # motor  (id=2, VRU): 0 GT + 1 FP >= 0.50 (0.80) + 1 sub-threshold pred (0.30)
+    # truck  (id=3, non-VRU): 0 GT + 1 FP >= 0.50 (0.75)
+    gts = [{"boxes": np.array([[10.0, 10.0, 50.0, 50.0]], dtype=np.float32), "labels": np.array([1], dtype=np.int64)}]
+    preds = [
+        {
+            "boxes": np.array(
+                [
+                    [10.0, 10.0, 50.0, 50.0],
+                    [60.0, 60.0, 90.0, 90.0],
+                    [20.0, 60.0, 45.0, 90.0],
+                    [100.0, 100.0, 150.0, 150.0],
+                ],
+                dtype=np.float32,
+            ),
+            "scores": np.array([0.90, 0.80, 0.30, 0.75], dtype=np.float32),
+            "labels": np.array([1, 2, 2, 3], dtype=np.int64),
+        }
+    ]
+    class_names = ["person", "motor", "truck"]
+
+    m_pkg = pkg_compute_lrp(preds, gts, class_names, iou_threshold=0.50, fixed_conf=0.50)
+    m_lit = eval_literature_final.compute_lrp_metrics(preds, gts, class_names, iou_threshold=0.50, fixed_conf=0.50)
+    pf_counts = eval_literature_final._per_frame_lrp_counts({0: preds[0]}, {0: gts[0]}, [0], None, 0.50, 0.50)
+
+    # Micro at conf>=0.50: TP=1 (person), FP=2 (motor@0.80 + truck@0.75), FN=0, loc=0 -> uLRP = 2/3, Score = 33.333
+    assert m_pkg["FP@0.50"] == 2
+    assert m_lit["FP@0.50"] == 2
+    assert int(pf_counts[0, 0]) == 1 and int(pf_counts[0, 1]) == 2 and int(pf_counts[0, 2]) == 0
+    assert m_pkg["uLRP_Score@0.50"] == pytest.approx(100.0 * (1.0 - 2.0 / 3.0), abs=1e-2)
+    assert m_lit["uLRP_Score@0.50"] == pytest.approx(m_pkg["uLRP_Score@0.50"], abs=1e-3)
+    # VRU micro at conf>=0.50: TP=1 (person), FP=1 (motor@0.80; truck excluded) -> vru_uLRP = 1/2, Score = 50.0
+    assert m_pkg["vru_uLRP_Score@0.50"] == pytest.approx(50.0, abs=1e-3)
+    # Macro moLRP excludes absent GT classes -> person oLRP = 0.0 -> moLRP_Score = 100.0
+    assert m_pkg["moLRP_Score"] == pytest.approx(100.0, abs=1e-3)
+    assert m_lit["moLRP_Score"] == pytest.approx(100.0, abs=1e-3)
+
+
+def test_overlapping_two_gt_two_pred_coco_masked_matching_all_evaluators() -> None:
+    import eval_literature_final
+    from termalhdr.eval.metrics import compute_lrp_metrics as pkg_compute_lrp
+
+    # Two overlapping GTs of class 1:
+    # Pred0 (0.95) matches GT0 (IoU=1.0).
+    # Pred1 (0.85) has higher IoU with already-matched GT0 (95/105=0.9048) than unmatched GT1 (85/115=0.7391 >= 0.50).
+    # Under COCO masked matching (~matched), Pred1 MUST match GT1 as TP (not fail on GT0 as FP!).
+    gts = [
+        {
+            "boxes": np.array([[0.0, 0.0, 100.0, 100.0], [20.0, 0.0, 120.0, 100.0]], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        }
+    ]
+    preds = [
+        {
+            "boxes": np.array([[0.0, 0.0, 100.0, 100.0], [5.0, 0.0, 105.0, 100.0]], dtype=np.float32),
+            "scores": np.array([0.95, 0.85], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        }
+    ]
+
+    map_res = compute_map_metrics(preds, gts, num_classes=1)
+    assert map_res["mAP@0.5"] == pytest.approx(1.0)
+
+    lrp_pkg = pkg_compute_lrp(preds, gts, ["person"], iou_threshold=0.50, fixed_conf=0.50)
+    lrp_lit = eval_literature_final.compute_lrp_metrics(preds, gts, ["person"], iou_threshold=0.50, fixed_conf=0.50)
+    assert lrp_pkg["FP@0.50"] == 0
+    assert lrp_lit["TP@0.50"] == 2 and lrp_lit["FP@0.50"] == 0 and lrp_lit["FN@0.50"] == 0
+    assert lrp_pkg["uLRP_Score@0.50"] == pytest.approx(lrp_lit["uLRP_Score@0.50"], abs=1e-3)
+
+    lamr_res = eval_literature_final.compute_lamr_fppi(preds, gts, [1], iou_threshold=0.50)
+    assert lamr_res["LAMR_pct"] == pytest.approx(0.0, abs=1e-3)
+
+    scale_res = eval_literature_final.compute_coco_scale_ap(preds, gts, num_classes=1, iou_threshold=0.50)
+    assert scale_res["AP50_L"] == pytest.approx(100.0, abs=1e-3)
+
+    tide_res = eval_literature_final.compute_tide_metrics(preds, gts, num_classes=1, tau_f=0.50, fixed_conf=0.50)
+    assert tide_res["base_mAP50_pct"] == pytest.approx(100.0, abs=1e-3)
+    assert tide_res["tide_lite_050"]["TP"] == 2 and tide_res["tide_lite_050"]["DUP"] == 0
+
+    pf = eval_literature_final._per_frame_lrp_counts({0: preds[0]}, {0: gts[0]}, [0], [1], 0.50, 0.50)
+    assert int(pf[0, 0]) == 2 and int(pf[0, 1]) == 0 and int(pf[0, 2]) == 0
+
+
+def test_skip_empty_false_and_bootstrap_single_cluster_guard_and_sign_flip(tmp_path: Path) -> None:
+    import json
+    import eval_high_dr
+    import eval_literature_final
+
+    ds_root = generate_synthetic_flir_dataset(
+        tmp_path / "FLIR_EMPTY", num_train=2, num_val=3, height=64, width=80, seed=31
+    )
+    splits = discover_flir_splits(ds_root)
+    val_coco_path = splits["val"].coco_json
+    coco = json.loads(val_coco_path.read_text(encoding="utf-8"))
+    empty_img_id = int(coco["images"][-1]["id"])
+    coco["annotations"] = [a for a in coco["annotations"] if int(a["image_id"]) != empty_img_id]
+    val_coco_path.write_text(json.dumps(coco), encoding="utf-8")
+
+    ds_skip = FLIRThermalDataset(splits["val"].split_dir, mode="16bit", skip_empty=True)
+    ds_keep = FLIRThermalDataset(splits["val"].split_dir, mode="16bit", skip_empty=False)
+    assert len(ds_skip) == 2 and ds_skip.num_empty_frames == 0
+    assert len(ds_keep) == 3 and ds_keep.num_empty_frames == 1
+
+    # Verify empty sample yields valid (0, 4) boxes tensor
+    empty_idx = next(i for i, s in enumerate(ds_keep.samples) if int(s["image_id"]) == empty_img_id)
+    _, tgt_empty = ds_keep[empty_idx]
+    assert tgt_empty["boxes"].shape == (0, 4) and tgt_empty["labels"].shape == (0,)
+
+    # Evaluation helper _build_aligned_val_datasets defaults to skip_empty=False
+    val_ds_map, val_samples_map, _ = eval_high_dr._build_aligned_val_datasets(
+        splits, ["hdr_irnet"], ["person", "bike", "car"], seed=42, eval_split="val"
+    )
+    assert len(val_ds_map["hdr_irnet"]) == 3
+    assert sum(1 for s in val_samples_map["hdr_irnet"] if len(s["objects"]) == 0) == 1
+
+    # <2 clusters in bootstrap must warn and NEVER silently fall back to "frame"
+    ca = np.array([[4, 1, 1, 0.2]] * 8, dtype=np.float64)
+    cb = np.array([[2, 3, 3, 0.5]] * 8, dtype=np.float64)
+    with pytest.warns(RuntimeWarning, match="contains only 1 unique cluster"):
+        b_res = eval_literature_final.run_paired_bootstrap(
+            ca, cb, n_boot=100, seed=42, cluster_ids=["video-ONLY"] * 8, cluster_unit_name="sequence"
+        )
+    assert b_res["insufficient_clusters"] is True
+    assert b_res["bootstrap_unit"] != "frame"
+    assert b_res["d_uLRP_Score_050"]["ci95_lo"] is None
+    assert b_res["d_uLRP_Score_050"]["p_value"] is None
+
+    # Time-blocked cluster builder & exact 8-video sign-flip
+    fake_samples = [
+        {"image_id": v * 1000 + f, "file_name": f"data/video-V{v:02d}-frame-{f:06d}-x.jpg"}
+        for v in range(8)
+        for f in range(260)
+    ]
+    blk_map = eval_literature_final.build_time_block_ids(fake_samples, block_size=125)
+    assert len(blk_map) == 8 * 260
+    assert len(set(blk_map.values())) == 16  # 260 = 125 + 135 (20-frame tail merged cleanly) -> 2 blocks/video * 8
+
+    sf = eval_literature_final.compute_exact_video_sign_flip([1.5, 0.8, 2.1, 0.4, 1.1, 0.9, 1.7, 0.6])
+    assert sf["exact"] is True and sf["wins_a"] == 8 and sf["n_videos"] == 8
+    assert sf["p_value"] == pytest.approx(2.0 / 256.0, abs=1e-5)
+
+
+def test_pycocotools_cross_check_if_available() -> None:
+    pytest.importorskip("pycocotools")
+    from pycocotools.coco import COCO
+    from pycocotools.cocoeval import COCOeval
+
+    gts = [
+        {
+            "boxes": np.array([[10.0, 10.0, 90.0, 90.0], [25.0, 10.0, 105.0, 90.0]], dtype=np.float32),
+            "labels": np.array([1, 1], dtype=np.int64),
+        },
+        {
+            "boxes": np.array([[40.0, 40.0, 120.0, 140.0]], dtype=np.float32),
+            "labels": np.array([2], dtype=np.int64),
+        },
+    ]
+    preds = [
+        {
+            "boxes": np.array([[10.0, 10.0, 90.0, 90.0], [15.0, 10.0, 95.0, 90.0], [200.0, 200.0, 240.0, 240.0]], dtype=np.float32),
+            "scores": np.array([0.96, 0.84, 0.55], dtype=np.float32),
+            "labels": np.array([1, 1, 1], dtype=np.int64),
+        },
+        {
+            "boxes": np.array([[42.0, 41.0, 118.0, 139.0]], dtype=np.float32),
+            "scores": np.array([0.91], dtype=np.float32),
+            "labels": np.array([2], dtype=np.int64),
+        },
+    ]
+    ours = compute_map_metrics(preds, gts, num_classes=2)
+
+    coco_gt = COCO()
+    anns = []
+    aid = 1
+    for img_idx, g in enumerate(gts, start=1):
+        for b, l in zip(g["boxes"], g["labels"]):
+            w, h = float(b[2] - b[0]), float(b[3] - b[1])
+            anns.append(
+                {
+                    "id": aid,
+                    "image_id": img_idx,
+                    "category_id": int(l),
+                    "bbox": [float(b[0]), float(b[1]), w, h],
+                    "area": w * h,
+                    "iscrowd": 0,
+                }
+            )
+            aid += 1
+    coco_gt.dataset = {
+        "images": [{"id": 1, "width": 640, "height": 512}, {"id": 2, "width": 640, "height": 512}],
+        "categories": [{"id": 1, "name": "person"}, {"id": 2, "name": "car"}],
+        "annotations": anns,
+    }
+    coco_gt.createIndex()
+
+    dt_list = []
+    for img_idx, p in enumerate(preds, start=1):
+        for b, sc, l in zip(p["boxes"], p["scores"], p["labels"]):
+            dt_list.append(
+                {
+                    "image_id": img_idx,
+                    "category_id": int(l),
+                    "bbox": [float(b[0]), float(b[1]), float(b[2] - b[0]), float(b[3] - b[1])],
+                    "score": float(sc),
+                }
+            )
+    coco_dt = coco_gt.loadRes(dt_list)
+    ev = COCOeval(coco_gt, coco_dt, iouType="bbox")
+    ev.evaluate()
+    ev.accumulate()
+    ev.summarize()
+    assert ours["mAP@0.5:0.95"] == pytest.approx(float(ev.stats[0]), abs=1e-4)
+    assert ours["mAP@0.5"] == pytest.approx(float(ev.stats[1]), abs=1e-4)
+
+
+def test_eval_literature_final_per_video_lovo_figures_and_official_strict_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+    import eval_literature_final
+
+    # 1) Official registry MUST raise FileNotFoundError (never silently skip missing checkpoints)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(Path(__file__).resolve().parents[1] / "scripts" / "eval_literature_final.py"),
+            "--drive-out",
+            str(tmp_path / "empty_drive"),
+            "--registry",
+            "official",
+            "--out-dir",
+            str(tmp_path / "out_missing"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode != 0
+    assert "FileNotFoundError" in (proc.stderr + proc.stdout)
+
+    # 2) Exercise per_video_summary.csv, LOVO, exact sign-flip, slice video dist, and fig1..fig5 with Phase-2 keys
+    specs = [
+        eval_literature_final.ModelSpec(
+            key="8bit_jpg_1_ep50",
+            label="8-bit JPG Official (Ep50 Last)",
+            variant="8bit_jpg",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="baselines_1_official_50ep/8bit_jpg_last.pt",
+            drive_cache_rel=None,
+            color="#334155",
+        ),
+        eval_literature_final.ModelSpec(
+            key="v6_1_ep50",
+            label="HDR-IRNet v6.1 Y-ChromaFast (Ep50 Last, 29p)",
+            variant="hdr_irnet",
+            config_rel="configs/v61_ychroma_resnet50.yaml",
+            ckpt_rel="run_v6_1_official_50ep/hdr_irnet_last.pt",
+            drive_cache_rel=None,
+            color="#047857",
+        ),
+    ]
+    class_names = ["person", "car"]
+    id_to_seq = {}
+    gts_ref = {}
+    preds_all = {"8bit_jpg_1_ep50": {}, "v6_1_ep50": {}}
+    dr_rows = []
+    for v_idx in range(4):
+        for f_idx in range(5):
+            iid = v_idx * 10 + f_idx + 1
+            fn = f"data/video-TST{v_idx:02d}-frame-{f_idx:06d}-z.jpg"
+            id_to_seq[iid] = f"video-TST{v_idx:02d}"
+            dr_rows.append(
+                {
+                    "val_pos": len(dr_rows),
+                    "image_id": iid,
+                    "file_name": fn,
+                    "dr_full": float(1000 + 400 * v_idx + 50 * f_idx),
+                    "dr_bits": 11.0,
+                    "dr_robust": float(800 + 350 * v_idx + 40 * f_idx),
+                    "hotspot_ratio": float(0.05 * (v_idx + 1) + 0.01 * f_idx),
+                    "num_gt_boxes": 0 if f_idx == 4 else 1,
+                }
+            )
+            if f_idx == 4:
+                gts_ref[iid] = {
+                    "boxes": np.zeros((0, 4), dtype=np.float32),
+                    "labels": np.zeros((0,), dtype=np.int64),
+                }
+            else:
+                gts_ref[iid] = {
+                    "boxes": np.array([[10.0, 10.0, 70.0, 90.0]], dtype=np.float32),
+                    "labels": np.array([1], dtype=np.int64),
+                }
+            # v6_1_ep50: clean TP on non-empty, 0 FP on empty; 8bit_jpg_1_ep50: extra FP on empty frames
+            preds_all["v6_1_ep50"][iid] = (
+                {
+                    "boxes": np.zeros((0, 4), dtype=np.float32),
+                    "scores": np.zeros((0,), dtype=np.float32),
+                    "labels": np.zeros((0,), dtype=np.int64),
+                }
+                if f_idx == 4
+                else {
+                    "boxes": np.array([[10.0, 10.0, 70.0, 90.0]], dtype=np.float32),
+                    "scores": np.array([0.92], dtype=np.float32),
+                    "labels": np.array([1], dtype=np.int64),
+                }
+            )
+            preds_all["8bit_jpg_1_ep50"][iid] = {
+                "boxes": np.array([[12.0, 12.0, 68.0, 88.0], [150.0, 150.0, 200.0, 200.0]], dtype=np.float32),
+                "scores": np.array([0.85, 0.72], dtype=np.float32),
+                "labels": np.array([1, 2], dtype=np.int64),
+            }
+
+    from eval_high_dr import build_dr_slices
+
+    slices, cutoffs = build_dr_slices(dr_rows)
+    sv_dist = eval_literature_final.compute_slice_video_distribution(slices, id_to_seq)
+    assert sv_dist["all_val"]["total_frames"] == 20 and sv_dist["all_val"]["n_videos_present"] == 4
+
+    pv_rows, va = eval_literature_final.compute_per_video_and_lovo_analysis(
+        preds_all, gts_ref, id_to_seq, specs, class_names, [("v6_1_ep50", "8bit_jpg_1_ep50")]
+    )
+    assert len(pv_rows) == 4 * 2
+    assert va["pairwise"]["v6_1_ep50_vs_8bit_jpg_1_ep50"]["sign_flip"]["uLRP_Score_050"]["wins_a"] == 4
+    assert va["pairwise"]["v6_1_ep50_vs_8bit_jpg_1_ep50"]["lovo"]["uLRP_Score_050"]["folds_a_ahead"] == 4
+
+    # Build minimal results structure and verify CSV/MD + all 5 figures render without hardcoded 1,465 errors
+    results = {
+        "meta": {
+            "eval_split": "test",
+            "split_display": "Test",
+            "skip_empty": False,
+            "n_eval_frames": 20,
+            "n_empty_frames": 4,
+            "n_sequences": 4,
+            "boot_iters": 50,
+            "primary_bootstrap_unit": "sequence",
+            "time_block_size": 10,
+        },
+        "slice_video_distribution": sv_dist,
+        "slices": {},
+        "bootstrap": {"v6_1_ep50_vs_8bit_jpg_1_ep50": {}},
+        "bootstrap_time_block": {"v6_1_ep50_vs_8bit_jpg_1_ep50": {}},
+        "per_video_rows": pv_rows,
+        "video_analysis": va,
+    }
+    for sl in eval_literature_final.SLICE_ORDER:
+        oids = sorted(slices[sl])
+        results["slices"][sl] = {}
+        for sp in specs:
+            ps = [preds_all[sp.key][i] for i in oids]
+            gs = [gts_ref[i] for i in oids]
+            results["slices"][sl][sp.key] = {
+                "all_8": {
+                    "frames": len(oids),
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "cls_025": compute_detection_classification_metrics(ps, gs, 2, class_names=class_names, conf_threshold=0.25),
+                    "cls_050": compute_detection_classification_metrics(ps, gs, 2, class_names=class_names, conf_threshold=0.50),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                    "tide": eval_literature_final.compute_tide_metrics(ps, gs, 2),
+                    "coco_scale": eval_literature_final.compute_coco_scale_ap(ps, gs, 2),
+                },
+                "main_6": {
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                },
+                "vru_3": {
+                    "coco": compute_map_metrics(ps, gs, 2),
+                    "lrp": eval_literature_final.compute_lrp_metrics(ps, gs, class_names),
+                },
+                "adas_lamr": {
+                    "person": eval_literature_final.compute_lamr_fppi(ps, gs, [1]),
+                    "vru": eval_literature_final.compute_lamr_fppi(ps, gs, [1]),
+                },
+            }
+    for sl in ("all_val", "robust_hdr_top20", "high_dr_top20", "hotspot_top10"):
+        oids = sorted(slices[sl])
+        ca = eval_literature_final._per_frame_lrp_counts(preds_all["v6_1_ep50"], gts_ref, oids, None)
+        cb = eval_literature_final._per_frame_lrp_counts(preds_all["8bit_jpg_1_ep50"], gts_ref, oids, None)
+        seqs = [id_to_seq[i] for i in oids]
+        b_entry = eval_literature_final.run_paired_bootstrap(ca, cb, n_boot=50, cluster_ids=seqs)
+        results["bootstrap"]["v6_1_ep50_vs_8bit_jpg_1_ep50"][sl] = {"all_8": b_entry, "vru_3": b_entry}
+        results["bootstrap_time_block"]["v6_1_ep50_vs_8bit_jpg_1_ep50"][sl] = {"all_8": b_entry, "vru_3": b_entry}
+
+    out_eval = tmp_path / "lit_out"
+    out_eval.mkdir(parents=True, exist_ok=True)
+    eval_literature_final.write_summary_outputs(results, specs, out_eval)
+    eval_literature_final.save_fig1_lrp_vru(results, specs, out_eval / "fig1.png")
+    eval_literature_final.save_fig2_tide(results, specs, out_eval / "fig2.png")
+    eval_literature_final.save_fig3_vru_fppi(results, specs, out_eval / "fig3.png")
+    eval_literature_final.save_fig4_bootstrap(results, out_eval / "fig4.png")
+    eval_literature_final.save_fig5_coco_scale(results, specs, out_eval / "fig5.png")
+
+    assert (out_eval / "per_video_summary.csv").exists()
+    md_text = (out_eval / "final_literature_summary.md").read_text(encoding="utf-8")
+    assert "1,465" not in md_text
+    assert "TIDE-benzeri" in md_text and "FLIR-uyarlı MR⁻²" in md_text
+    for i in range(1, 6):
+        assert (out_eval / f"fig{i}.png").exists() and (out_eval / f"fig{i}.png").stat().st_size > 0
+
+
+
