@@ -1,0 +1,38 @@
+{
+  "n_frames": 2151,
+  "n_videos": 6,
+  "n_boot": 2000,
+  "seed": 42,
+  "mAP50_95": {
+    "model_a": 25.069,
+    "model_b": 23.985,
+    "diff": 1.084,
+    "ci95_lo": -0.308,
+    "ci95_hi": 10.571,
+    "p_value": 0.2188,
+    "p_method": "exact_cluster_permutation",
+    "decision": "inconclusive_CI_includes_0",
+    "video_wins_a": 3,
+    "video_losses_a": 3,
+    "lovo_min_diff": 0.426,
+    "lovo_max_diff": 2.88,
+    "lovo_positive_folds": 6
+  },
+  "mAP50": {
+    "model_a": 38.841,
+    "model_b": 38.404,
+    "diff": 0.437,
+    "ci95_lo": -1.646,
+    "ci95_hi": 12.633,
+    "p_value": 0.8438,
+    "p_method": "exact_cluster_permutation",
+    "decision": "inconclusive_CI_includes_0",
+    "video_wins_a": 4,
+    "video_losses_a": 2,
+    "lovo_min_diff": -0.452,
+    "lovo_max_diff": 3.547,
+    "lovo_positive_folds": 4
+  },
+  "model_a_path": "/content/drive/MyDrive/TermalHDR_Colab_Outputs/final_test_eval_v3/predictions_cache/v6_1_ep50.pt",
+  "model_b_path": "/content/drive/MyDrive/TermalHDR_Colab_Outputs/final_test_eval_v3/predictions_cache/8bit_jpg_1_ep50.pt"
+}
