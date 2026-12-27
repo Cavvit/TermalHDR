@@ -1,4 +1,4 @@
-"""Synthetic 14-bit FLIR-like thermal dataset generator for smoke-testing Konu 47."""
+"""Synthetic 14-bit FLIR-like thermal dataset generator for smoke-testing."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _make_scene(
 ) -> Tuple[np.ndarray, List[dict]]:
     """Create a 14-bit thermal frame (DN in ~2000..16200) with low-contrast targets + HDR glare.
 
-    This models the exact SAYZEK Konu 47 physical bottleneck:
+    This models the exact thermal dynamic-range physical bottleneck:
     - Ambient thermal background: ~4200-4900 DN
     - Subtle targets (person/bike/car): +140..+550 DN above local background
     - Hot distractor (exhaust/sun/lamp glare): 12500..16200 DN (crushes 8-bit min-max contrast!)

@@ -1,4 +1,4 @@
-# TermalHDR (HDR-IRNet) - Sayzek Konu 47
+# TermalHDR (HDR-IRNet)
 # PyTorch + CUDA ortamı (GTX 1660 Ti 6GB / Colab T4 uyumlu)
 torch>=2.3.0
 torchvision>=0.18.0

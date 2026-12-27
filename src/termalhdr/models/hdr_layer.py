@@ -1,4 +1,4 @@
-"""Differentiable 14/16-bit -> Pseudo-RGB front-end layer for HDR-IRNet (SAYZEK Konu 47).
+"""Differentiable 14/16-bit -> Pseudo-RGB front-end layer for HDR-IRNet.
 
 v3 Upgrades (data-driven from run_v2_30ep High-DR & Hotspot analysis):
   1. Robust per-frame quantile body normalization (default P1-P99) so extreme hot spots

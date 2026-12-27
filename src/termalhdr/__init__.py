@@ -1,3 +1,3 @@
-"""TermalHDR / HDR-IRNet package (SAYZEK Konu 47)."""
+"""TermalHDR / HDR-IRNet package."""
 
 __version__ = "0.1.0"
