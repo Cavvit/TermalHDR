@@ -1,6 +1,6 @@
 # TermalHDR — Revize Final Rapor Tam Metni (`.docx` Düz Metin Çıktısı)
 
-> Kaynak: `Yuksek_Dinamik_Aralikli_Termal_Goruntuler_Icin_Ogrenilebilir_On_Katmanli_Nesne_Tespit_Sistemi_TermalHDR.docx` (2026-12-28 Tur-3 jüri revizyonu)
+> Kaynak: `Yuksek_Dinamik_Aralikli_Termal_Goruntuler_Icin_Ogrenilebilir_On_Katmanli_Nesne_Tespit_Sistemi_TermalHDR.docx` (Final Revizyon)
 
 ---
 
@@ -243,7 +243,7 @@ Proje kapsamında iki farklı karmaşıklık düzeyini temsil eden iki öğrenil
 
 3.4. Adil Karşılaştırma Protokolü, Eğitim Hiperparametreleri ve Donanım
 
-Ön-katmanın gerçek katkısını herhangi bir hiperparametre veya eğitim süresi yanlılığı olmadan ölçebilmek için dört model (8bit_jpg_1, 8bit_minmax_1, v6_1 ve v5_2_2_1) birebir aynı ImageNet ön-eğitimli Faster R-CNN ResNet-50 FPN v2 omurgası, aynı 50-epoch takvimi, AdamW optimize edicisi (weight_decay=1×10⁻⁴), ilk 2 epoch doğrusal ısınma (warmup) + kosinüs öğrenme oranı azalımı (cosine annealing), aynı yığın boyutu (batch_size=8), aynı veri artırma politikası ve otomatik karma duyarlılık (AMP) ile Google Colab GPU ortamında (NVIDIA L4 ve A100; v6_1 Ep 1–38 L4, Ep 39–50 A100 ile --resume; final test tam-sistem çıkarımı Colab GPU'da 512×640, batch_size=8 ile 18,6–20,8 FPS) eğitilmiş ve değerlendirilmiştir (Tablo 3). Yerel NVIDIA GTX 1660 Ti (6 GB VRAM) yalnızca kod doğrulama, tekrarlanabilir ön-katman gecikme ölçümü (sentetik 14-bit termal dağılım, FP32, B=1, 512×640; v6.1: 6,33 ms, v6.0: 11,21 ms, v5.2.2.1: 16,38 ms) ve Live Studio için kullanılmıştır. Tüm modellerde eğitim sırasında eşikten bağımsız en iyi moLRP kontrol noktası (*_best_molrp.pt) ile son epoch ağırlığı (*_last.pt) eşit kurallarla kaydedilmektedir.
+Ön-katmanın gerçek katkısını herhangi bir hiperparametre veya eğitim süresi yanlılığı olmadan ölçebilmek için dört model (8bit_jpg_1, 8bit_minmax_1, v6_1 ve v5_2_2_1) birebir aynı ImageNet ön-eğitimli Faster R-CNN ResNet-50 FPN v2 omurgası, aynı 50-epoch takvimi, AdamW optimize edicisi (weight_decay=1×10⁻⁴), ilk 2 epoch doğrusal ısınma (warmup) + kosinüs öğrenme oranı azalımı (cosine annealing), aynı yığın boyutu (batch_size=8), aynı veri artırma politikası ve otomatik karma duyarlılık (AMP) ile Google Colab GPU ortamında (NVIDIA L4 ve A100; v6_1 Ep 1–38 L4, Ep 39–50 A100 ile --resume; final test tam-sistem çıkarımı Colab GPU'da 512×640 girdiyle 18,6–20,8 FPS) eğitilmiş ve değerlendirilmiştir (Tablo 3). Yerel NVIDIA GTX 1660 Ti (6 GB VRAM) yalnızca kod doğrulama, tekrarlanabilir ön-katman gecikme ölçümü (sentetik 14-bit termal dağılım, FP32, B=1, 512×640; v6.1: 6,33 ms, v6.0: 11,21 ms, v5.2.2.1: 16,38 ms) ve Live Studio için kullanılmıştır. Tüm modellerde eğitim sırasında eşikten bağımsız en iyi moLRP kontrol noktası (*_best_molrp.pt) ile son epoch ağırlığı (*_last.pt) eşit kurallarla kaydedilmektedir.
 
 Tablo 3. Adil 4-Model Deney Matrisi ve Temel Eğitim Hiperparametreleri
 
@@ -435,7 +435,7 @@ Projenin temel algılama katmanını oluşturan uzun dalga kızılötesi (LWIR, 
 
 Çevre Üzerindeki Etkiler
 
-Derin öğrenme projelerinin başlıca çevresel etkisi, yüksek parametreli modellerin eğitimi ve sürekli çıkarımı sırasında tüketilen elektrik enerjisi ile buna bağlı dolaylı karbon salımıdır. TermalHDR mimarisinde başarımı artırmak için ağır ve güç tüketen omurgalara geçmek yerine yalnızca 29 parametreli (6,33 ms ileri geçiş) fizik-esinli v6.1 ön-katmanı tercih edilmiş; eğitimlerde otomatik karma duyarlılık (AMP) kullanılarak hesaplama süresi ve enerji tüketimi sınırlandırılmıştır. Ayrıca mevcut 14/16-bit termal kameraların yeni donanım satın alımına gerek kalmadan yazılım katmanıyla iyileştirilmesi, donanım ömrünü uzatarak elektronik atık (e-atık) oluşumunu azaltmaktadır. Bunun yanında geliştirilen ham HDR ön-katmanı, insansız hava araçlarıyla (İHA) güneş enerjisi santrallerinde (GES) sıcak-nokta arıza denetimi (IEC 62446-3) ve orman yangınlarının erken tespiti gibi doğrudan çevre korumaya yönelik görevlere de uyarlanabilir niteliktedir.
+Derin öğrenme projelerinin başlıca çevresel etkisi, yüksek parametreli modellerin eğitimi ve sürekli çıkarımı sırasında tüketilen elektrik enerjisi ile buna bağlı dolaylı karbon salımıdır. TermalHDR mimarisinde başarımı artırmak için ağır ve güç tüketen omurgalara geçmek yerine yalnızca 29 parametreli (6,33 ms ileri geçiş) fizik-esinli v6.1 ön-katmanı tercih edilmiş; eğitimlerde otomatik karma duyarlılık (AMP) kullanılarak hesaplama süresi ve enerji tüketimi sınırlandırılmıştır. Ayrıca mevcut 14/16-bit termal kameraların yeni donanım satın alımına gerek kalmadan yazılım katmanıyla iyileştirilmesi, donanım ömrünü uzatarak elektronik atık (e-atık) oluşumunu azaltmayı hedeflemektedir. Bunun yanında geliştirilen ham HDR ön-katmanı, insansız hava araçlarıyla (İHA) güneş enerjisi santrallerinde (GES) sıcak-nokta arıza denetimi (IEC 62446-3) ve orman yangınlarının erken tespiti gibi doğrudan çevre korumaya yönelik görevlere de uyarlanabilir niteliktedir.
 
 Fonksiyonel Güvenlik, Algoritmik Dayanıklılık ve Bilgi Güvenliği
 
@@ -586,7 +586,7 @@ KAYNAKÇA
 | SDG 9: Sanayi, Yenilikçilik ve Altyapı | Hedef 9.4 ve 9.5 (Kaynak-verimli yenilikçi teknoloji) | Ağır omurga büyütme veya kapalı-kutu ISP yongası yerine 29 parametreli açık kaynak yazılım ön-katmanı ile düşük maliyetli, yüksek verimli bir algılama inovasyonu sunar. |
 | SDG 11: Sürdürülebilir Şehirler ve Topluluklar | Hedef 11.2 (Güvenli ve erişilebilir ulaşım sistemleri) | Akıllı şehir ulaşımı, toplu taşıma ve sürücü destek sistemlerinde (ADAS) düşük görünürlükte savunmasız yol kullanıcılarının tespitine destek olarak kentsel ulaşım güvenliğini güçlendirmeyi hedefler. |
 | SDG 12: Sorumlu Üretim ve Tüketim | Hedef 12.2 (Doğal kaynakların verimli kullanımı) | Mevcut LWIR kameralardan ve orta seviye gömülü GPU'lardan yazılım katmanıyla ek bilgi çıkarma potansiyeli sunarak donanım yenileme ihtiyacını ve elektronik atık (e-atık) oluşumunu azaltmayı hedefler. |
-| SDG 13: İklim Eylemi | Hedef 13.1 ve 13.2 (Düşük karbon ve iklim direnci) | Minimal ek işlem yükü (6,33 ms, 29 param) sayesinde çıkarım enerji tüketimini ve karbon ayak izini düşük tutar; ayrıca İHA tabanlı güneş santrali (GES) sıcak-nokta denetimi ve orman yangını erken tespitine uyarlanabilir. |
+| SDG 13: İklim Eylemi | Hedef 13.1 ve 13.2 (Düşük karbon ve iklim direnci) | Hafif ön-katman yapısı (6,33 ms, 29 param), hesaplama kaynaklarının verimli kullanılması açısından potansiyel sunar; enerji tüketimi ve karbon ayak izi üzerindeki gerçek etkinin ayrıca ölçülmesi gerekir. İHA tabanlı güneş santrali (GES) sıcak-nokta denetimi ve orman yangını erken tespiti, hedef saha doğrulaması gerektiren potansiyel kullanım alanlarıdır. |
 
 ### Tablo #12
 

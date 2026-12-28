@@ -102,7 +102,7 @@ TermalHDR/
 ├── scripts/
 │   ├── train_compare.py                            # Resmi val + sequence-disjoint split, split_manifest.json, best_molrp.pt, --resume
 │   ├── eval_high_dr.py                             # 7 dinamik aralık diliminde değerlendirme (skip_empty=False, SHA256 cache)
-│   ├── eval_literature_final.py                    # COCO-stili AP, LRP, TIDE-benzeri ΔAP, FLIR-uyarlı MR⁻², 8-Video LOVO & Blok/Video Bootstrap
+│   ├── eval_literature_final.py                    # COCO-stili AP, LRP, TIDE-benzeri ΔAP, FLIR-uyarlı MR⁻², Video-Kümeli LOVO & Blok/Video Bootstrap
 │   ├── generate_visual_gallery.py                  # Nitel görsel galeri ve palet/S-eğrisi üreteci
 │   ├── benchmark_hdr_latency.py                    # Tekrarlanabilir GTX 1660 Ti (FP32, B=1) gecikme ve parametre sayım betiği
 │   ├── preview_dr_bypass_rgb.py                    # Y-Chroma / Soft-Ironbow görsel ön-doğrulama
@@ -151,7 +151,7 @@ Tekrarlanabilir ön-katman ölçümü (`scripts/benchmark_hdr_latency.py` → [`
 | `v6.0` *(Faz 1)* | `LearnableYChromaHDR`: Plateau `γ-CDF` + DDE + `31×31` yerel kontrast + `y_sharp` + 6-ankraj Soft-Ironbow `(Cr,Cb)` | `30` | `11.21 ms` / `11.69 ms` | `28.16 ms` / `24.74 ms` | `89.2 FPS` |
 | **`v6.1` *(Faz 2, 29p)*** | **`LearnableYChromaHDRv61`:** Vektörize `scatter_add_` Plateau `γ-CDF` (kimlik-koruyucu `DR-Gate` karışımlı) + `4×4` strided quantile + çok-ölçekli DDE + çift-hedefli `highlight_tail` (`Y` & `Cr,Cb`) + 6-ankraj Soft-Ironbow | **`29`** | **`6.33 ms`** / **`6.31 ms`** *(`-43.5%` vs v6.0)* | **`19.84 ms`** / **`18.87 ms`** *(`-29.5%` vs v6.0)* | **`157.9 FPS`** |
 
-> **Tam Sistem Çıkarımı & Donanım Ayrımı:** Yerel GTX 1660 Ti yalnızca kod doğrulama, yukarıdaki izole ön-katman gecikme ölçümü ve Live Studio için kullanılmıştır (Faz 1 ön-denemesinde tek-kare `B=1` FP32 tam Faster R-CNN `8bit_jpg` baseline'ı GTX 1660 Ti üzerinde `133.57 ms` / `7.49 FPS` olarak gözlenmiştir). Faz 2'deki tüm 50-epoch model eğitimleri ve 2,151 karelik bağımsız test tam-sistem çıkarımları (`Faster R-CNN ResNet-50 FPN v2`, `512×640`, `batch_size=8`, AMP) **Google Colab GPU (NVIDIA L4/A100)** üzerinde gerçekleştirilmiş ve **`18.6–20.8 FPS`** (`v6_1`: `~20.1 FPS`) hızında tamamlanmıştır.
+> **Tam Sistem Çıkarımı & Donanım Ayrımı:** Yerel GTX 1660 Ti yalnızca kod doğrulama, yukarıdaki izole ön-katman gecikme ölçümü ve Live Studio için kullanılmıştır (Faz 1 ön-denemesinde tek-kare `B=1` FP32 tam Faster R-CNN `8bit_jpg` baseline'ı GTX 1660 Ti üzerinde `133.57 ms` / `7.49 FPS` olarak gözlenmiştir). Faz 2'deki tüm 50-epoch model eğitimleri ve 2,151 karelik bağımsız test tam-sistem çıkarımları (`Faster R-CNN ResNet-50 FPN v2`, `512×640`) **Google Colab GPU (NVIDIA L4/A100)** üzerinde gerçekleştirilmiş ve **`18.6–20.8 FPS`** (`v6_1`: `~20.1 FPS`) hızında tamamlanmıştır.
 
 ---
 

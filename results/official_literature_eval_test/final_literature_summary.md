@@ -85,9 +85,9 @@
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `moLRP_Score` | **4/6** (tie=0) | +2.414 | 0.21875 | [-0.207, +4.158] (5/6) | `video-ePoikf5LyTTfqchga` |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `uLRP_Score_050` | **4/6** (tie=0) | +1.830 | 0.28125 | [+0.019, +2.520] (6/6) | `video-ePoikf5LyTTfqchga` |
 
-## 5. Birincil Eşleştirilmiş Bootstrap (`B = 10,000`, Birim: `sequence`, `%95 CI`)
+## 5. Tamamlayıcı Video-Kümeli Bootstrap Analizi (`μLRP` ve `Micro-F1`, `B = 10,000`, Birim: `sequence`, `%95 CI`)
 
-| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |
+| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Bootstrap GA 0'ı Dışlıyor mu? | ΔMicro-F1@0.50 [95% CI] |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `sequence` (`n=6`) | -0.114 [-3.961, +10.801] | 1.0000 | **HAYIR** | -0.188 [-6.440, +13.525] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | -1.291 [-2.368, +29.821] | 1.0000 | **HAYIR** | -4.869 [-9.424, +31.009] |
@@ -134,7 +134,7 @@
 
 ## 6. Zaman-Bloklu Eşleştirilmiş Bootstrap (`B = 10,000`, Blok Boyutu: `~125` Ardışık Kare)
 
-| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |
+| Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Bootstrap GA 0'ı Dışlıyor mu? | ΔMicro-F1@0.50 [95% CI] |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `time_block` (`n=18`) | -0.114 [-2.289, +2.623] | 0.9269 | **HAYIR** | -0.188 [-3.732, +3.869] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | -1.291 [-3.399, +3.914] | 0.6328 | **HAYIR** | -4.869 [-10.396, +4.530] |
