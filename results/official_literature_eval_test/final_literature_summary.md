@@ -35,7 +35,7 @@
 
 | Dilim | Toplam Kare | Video Sayısı | Video Kırılımı (`video_id: kare (%)`) |
 | :--- | ---: | :---: | :--- |
-| `all_val` | 2,151 | 6/6 | `video-ePoikf5LyTTfqchga`: 540 (25.1%), `video-SCiKdG3MqZfiE292B`: 428 (19.9%), `video-5RSrbWYu9eokv5bvR`: 411 (19.1%), `video-4FRnNpmSmwktFJKjg`: 338 (15.7%), `video-6tLtjdkv5K5BuhB37`: 226 (10.5%), `video-vbrSzr4vFTm5QwuGH`: 208 (9.7%) |
+| `all_test` | 2,151 | 6/6 | `video-ePoikf5LyTTfqchga`: 540 (25.1%), `video-SCiKdG3MqZfiE292B`: 428 (19.9%), `video-5RSrbWYu9eokv5bvR`: 411 (19.1%), `video-4FRnNpmSmwktFJKjg`: 338 (15.7%), `video-6tLtjdkv5K5BuhB37`: 226 (10.5%), `video-vbrSzr4vFTm5QwuGH`: 208 (9.7%) |
 | `robust_hdr_top20` | 443 | 3/6 | `video-ePoikf5LyTTfqchga`: 299 (67.5%), `video-4FRnNpmSmwktFJKjg`: 81 (18.3%), `video-SCiKdG3MqZfiE292B`: 63 (14.2%) |
 | `high_dr_top20` | 431 | 2/6 | `video-ePoikf5LyTTfqchga`: 420 (97.5%), `video-SCiKdG3MqZfiE292B`: 11 (2.5%) |
 | `hotspot_top10` | 216 | 2/6 | `video-ePoikf5LyTTfqchga`: 160 (74.1%), `video-SCiKdG3MqZfiE292B`: 56 (25.9%) |
@@ -89,43 +89,43 @@
 
 | Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_val` | `sequence` (`n=6`) | -0.114 [-3.961, +10.801] | 1.0000 | **HAYIR** | -0.188 [-6.440, +13.525] |
+| `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `sequence` (`n=6`) | -0.114 [-3.961, +10.801] | 1.0000 | **HAYIR** | -0.188 [-6.440, +13.525] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | -1.291 [-2.368, +29.821] | 1.0000 | **HAYIR** | -4.869 [-9.424, +31.009] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `high_dr_top20` | `sequence` (`n=2`) | -2.197 [-2.224, +0.057] | 1.0000 | **HAYIR** | -7.621 [-7.979, -0.987] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `hotspot_top10` | `sequence` (`n=2`) | -2.570 [-3.723, -0.224] | 1.0000 | **EVET** | -6.430 [-11.252, -1.680] |
-| `v6_1_molrp_vs_8bit_minmax_1_molrp` | `all_val` | `sequence` (`n=6`) | +0.097 [-0.822, +5.396] | 0.8750 | **HAYIR** | -0.397 [-1.859, +7.506] |
+| `v6_1_molrp_vs_8bit_minmax_1_molrp` | `all_test` | `sequence` (`n=6`) | +0.097 [-0.822, +5.396] | 0.8750 | **HAYIR** | -0.397 [-1.859, +7.506] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | -0.311 [-1.574, +17.690] | 0.7500 | **HAYIR** | -1.776 [-3.402, +16.892] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `high_dr_top20` | `sequence` (`n=2`) | -0.852 [-0.852, -0.731] | 0.5000 | **EVET** | -2.831 [-2.831, -0.707] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `hotspot_top10` | `sequence` (`n=2`) | +0.411 [+0.151, +0.701] | 0.5000 | **EVET** | +0.168 [-0.484, +1.259] |
-| `v6_1_molrp_vs_v5_2_2_1_molrp` | `all_val` | `sequence` (`n=6`) | -0.201 [-3.925, +8.293] | 0.8750 | **HAYIR** | +0.120 [-7.979, +10.811] |
+| `v6_1_molrp_vs_v5_2_2_1_molrp` | `all_test` | `sequence` (`n=6`) | -0.201 [-3.925, +8.293] | 0.8750 | **HAYIR** | +0.120 [-7.979, +10.811] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | -3.154 [-4.217, +20.958] | 1.0000 | **HAYIR** | -6.523 [-11.805, +22.011] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `high_dr_top20` | `sequence` (`n=2`) | -4.280 [-4.397, -1.453] | 0.5000 | **EVET** | -11.159 [-11.743, -2.730] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `hotspot_top10` | `sequence` (`n=2`) | -2.602 [-4.369, +0.169] | 1.0000 | **HAYIR** | -3.225 [-8.394, +1.714] |
-| `v6_1_ep50_vs_8bit_jpg_1_ep50` | `all_val` | `sequence` (`n=6`) | +1.546 [-0.312, +15.888] | 0.4375 | **HAYIR** | +1.366 [-1.207, +15.158] |
+| `v6_1_ep50_vs_8bit_jpg_1_ep50` | `all_test` | `sequence` (`n=6`) | +1.546 [-0.312, +15.888] | 0.4375 | **HAYIR** | +1.366 [-1.207, +15.158] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | +0.262 [-1.272, +31.519] | 1.0000 | **HAYIR** | -1.458 [-3.856, +29.480] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | -0.592 [-3.887, -0.332] | 0.5000 | **EVET** | -2.622 [-11.381, -1.819] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | -1.346 [-2.040, -0.713] | 0.5000 | **EVET** | -3.886 [-5.390, -2.863] |
-| `v6_1_ep50_vs_8bit_minmax_1_ep50` | `all_val` | `sequence` (`n=6`) | +0.965 [-0.272, +11.319] | 0.2812 | **HAYIR** | +0.132 [-1.953, +9.751] |
+| `v6_1_ep50_vs_8bit_minmax_1_ep50` | `all_test` | `sequence` (`n=6`) | +0.965 [-0.272, +11.319] | 0.2812 | **HAYIR** | +0.132 [-1.953, +9.751] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | -0.862 [-3.313, +19.042] | 0.7500 | **HAYIR** | -3.691 [-6.050, +13.569] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | -1.036 [-4.779, -0.619] | 0.5000 | **EVET** | -4.225 [-8.561, -3.706] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | -0.888 [-1.269, +0.502] | 0.5000 | **HAYIR** | -2.860 [-2.860, -1.700] |
-| `v6_1_ep50_vs_v5_2_2_1_ep50` | `all_val` | `sequence` (`n=6`) | +0.470 [-1.676, +8.458] | 0.6562 | **HAYIR** | +0.424 [-2.874, +7.732] |
+| `v6_1_ep50_vs_v5_2_2_1_ep50` | `all_test` | `sequence` (`n=6`) | +0.470 [-1.676, +8.458] | 0.6562 | **HAYIR** | +0.424 [-2.874, +7.732] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | -2.113 [-2.917, +12.073] | 0.7500 | **HAYIR** | -4.179 [-7.070, +10.107] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | -2.319 [-2.319, -2.134] | 0.5000 | **EVET** | -5.477 [-6.826, -5.328] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | -3.483 [-4.367, -1.991] | 0.5000 | **EVET** | -4.972 [-8.229, -2.178] |
-| `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `all_val` | `sequence` (`n=6`) | +0.087 [-2.032, +5.892] | 0.9375 | **HAYIR** | -0.308 [-2.293, +6.998] |
+| `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `sequence` (`n=6`) | +0.087 [-2.032, +5.892] | 0.9375 | **HAYIR** | -0.308 [-2.293, +6.998] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | +1.863 [-0.405, +8.862] | 0.2500 | **HAYIR** | +1.654 [-1.299, +8.997] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `high_dr_top20` | `sequence` (`n=2`) | +2.083 [+1.510, +2.173] | 0.5000 | **EVET** | +3.538 [+1.743, +3.764] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `hotspot_top10` | `sequence` (`n=2`) | +0.032 [-0.393, +0.646] | 1.0000 | **HAYIR** | -3.205 [-3.395, -2.857] |
-| `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `all_val` | `sequence` (`n=6`) | +0.299 [-2.931, +3.719] | 0.5625 | **HAYIR** | -0.517 [-4.217, +6.834] |
+| `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `all_test` | `sequence` (`n=6`) | +0.299 [-2.931, +3.719] | 0.5625 | **HAYIR** | -0.517 [-4.217, +6.834] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `robust_hdr_top20` | `sequence` (`n=3`) | +2.843 [-3.269, +4.967] | 0.7500 | **HAYIR** | +4.748 [-5.120, +10.136] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `high_dr_top20` | `sequence` (`n=2`) | +3.428 [+0.717, +3.666] | 1.0000 | **EVET** | +8.328 [+2.023, +8.954] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `hotspot_top10` | `sequence` (`n=2`) | +3.013 [-0.018, +5.070] | 1.0000 | **HAYIR** | +3.393 [-2.198, +9.654] |
-| `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `all_val` | `sequence` (`n=6`) | +1.076 [-0.933, +8.709] | 0.5000 | **HAYIR** | +0.941 [-1.658, +11.193] |
+| `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `all_test` | `sequence` (`n=6`) | +1.076 [-0.933, +8.709] | 0.5000 | **HAYIR** | +0.941 [-1.658, +11.193] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | +2.375 [-1.121, +19.446] | 0.5000 | **HAYIR** | +2.721 [-2.434, +19.373] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | +1.727 [-1.753, +1.976] | 1.0000 | **HAYIR** | +2.856 [-4.555, +3.509] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | +2.137 [+1.278, +2.327] | 0.5000 | **EVET** | +1.087 [-0.685, +2.839] |
-| `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `all_val` | `sequence` (`n=6`) | +0.494 [-0.747, +4.096] | 0.5312 | **HAYIR** | -0.293 [-1.795, +2.962] |
+| `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `all_test` | `sequence` (`n=6`) | +0.494 [-0.747, +4.096] | 0.5312 | **HAYIR** | -0.293 [-1.795, +2.962] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | +1.252 [-3.426, +6.969] | 0.7500 | **HAYIR** | +0.488 [-5.537, +4.450] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | +1.283 [-2.645, +1.690] | 1.0000 | **HAYIR** | +1.252 [-1.735, +1.622] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | +2.596 [+0.723, +4.869] | 0.5000 | **EVET** | +2.112 [-0.580, +6.529] |
@@ -134,43 +134,43 @@
 
 | Karşılaştırma | Dilim | Küme Birimi | ΔμLRP-Score@0.50 [95% CI] | p-değeri | Anlamlı? | ΔMicro-F1@0.50 [95% CI] |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_val` | `time_block` (`n=18`) | -0.114 [-2.289, +2.623] | 0.9269 | **HAYIR** | -0.188 [-3.732, +3.869] |
+| `v6_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `time_block` (`n=18`) | -0.114 [-2.289, +2.623] | 0.9269 | **HAYIR** | -0.188 [-3.732, +3.869] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | -1.291 [-3.399, +3.914] | 0.6328 | **HAYIR** | -4.869 [-10.396, +4.530] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `high_dr_top20` | `time_block` (`n=5`) | -2.197 [-3.310, -1.004] | 0.1250 | **EVET** | -7.621 [-12.389, -4.121] |
 | `v6_1_molrp_vs_8bit_jpg_1_molrp` | `hotspot_top10` | `time_block` (`n=6`) | -2.570 [-4.126, -0.318] | 0.3125 | **EVET** | -6.430 [-11.782, -1.717] |
-| `v6_1_molrp_vs_8bit_minmax_1_molrp` | `all_val` | `time_block` (`n=18`) | +0.097 [-0.912, +1.661] | 0.8847 | **HAYIR** | -0.397 [-2.212, +2.218] |
+| `v6_1_molrp_vs_8bit_minmax_1_molrp` | `all_test` | `time_block` (`n=18`) | +0.097 [-0.912, +1.661] | 0.8847 | **HAYIR** | -0.397 [-2.212, +2.218] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | -0.311 [-1.956, +1.744] | 0.7617 | **HAYIR** | -1.776 [-4.970, +2.187] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `high_dr_top20` | `time_block` (`n=5`) | -0.852 [-1.891, +0.509] | 0.3125 | **HAYIR** | -2.831 [-5.628, +0.935] |
 | `v6_1_molrp_vs_8bit_minmax_1_molrp` | `hotspot_top10` | `time_block` (`n=6`) | +0.411 [-1.539, +1.377] | 0.8125 | **HAYIR** | +0.168 [-4.258, +2.569] |
-| `v6_1_molrp_vs_v5_2_2_1_molrp` | `all_val` | `time_block` (`n=18`) | -0.201 [-2.457, +1.859] | 0.8445 | **HAYIR** | +0.120 [-4.073, +3.525] |
+| `v6_1_molrp_vs_v5_2_2_1_molrp` | `all_test` | `time_block` (`n=18`) | -0.201 [-2.457, +1.859] | 0.8445 | **HAYIR** | +0.120 [-4.073, +3.525] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | -3.154 [-4.247, +0.704] | 0.1211 | **HAYIR** | -6.523 [-10.496, +1.034] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `high_dr_top20` | `time_block` (`n=5`) | -4.280 [-4.658, -3.474] | 0.0625 | **EVET** | -11.159 [-12.738, -8.264] |
 | `v6_1_molrp_vs_v5_2_2_1_molrp` | `hotspot_top10` | `time_block` (`n=6`) | -2.602 [-4.393, +0.098] | 0.2500 | **HAYIR** | -3.225 [-8.160, +1.531] |
-| `v6_1_ep50_vs_8bit_jpg_1_ep50` | `all_val` | `time_block` (`n=18`) | +1.546 [+0.053, +4.952] | 0.0763 | **EVET** | +1.366 [-0.723, +5.651] |
+| `v6_1_ep50_vs_8bit_jpg_1_ep50` | `all_test` | `time_block` (`n=18`) | +1.546 [+0.053, +4.952] | 0.0763 | **EVET** | +1.366 [-0.723, +5.651] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `robust_hdr_top20` | `time_block` (`n=9`) | +0.262 [-2.497, +5.738] | 0.8906 | **HAYIR** | -1.458 [-6.491, +6.564] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `high_dr_top20` | `time_block` (`n=5`) | -0.592 [-3.627, +1.060] | 0.6250 | **HAYIR** | -2.622 [-11.349, +1.830] |
 | `v6_1_ep50_vs_8bit_jpg_1_ep50` | `hotspot_top10` | `time_block` (`n=6`) | -1.346 [-2.993, -0.399] | 0.0312 | **EVET** | -3.886 [-6.953, -2.315] |
-| `v6_1_ep50_vs_8bit_minmax_1_ep50` | `all_val` | `time_block` (`n=18`) | +0.965 [-0.114, +3.170] | 0.1265 | **HAYIR** | +0.132 [-1.541, +2.830] |
+| `v6_1_ep50_vs_8bit_minmax_1_ep50` | `all_test` | `time_block` (`n=18`) | +0.965 [-0.114, +3.170] | 0.1265 | **HAYIR** | +0.132 [-1.541, +2.830] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `robust_hdr_top20` | `time_block` (`n=9`) | -0.862 [-2.809, +1.745] | 0.4531 | **HAYIR** | -3.691 [-6.504, +0.152] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `high_dr_top20` | `time_block` (`n=5`) | -1.036 [-2.789, +0.265] | 0.1875 | **HAYIR** | -4.225 [-7.923, -1.110] |
 | `v6_1_ep50_vs_8bit_minmax_1_ep50` | `hotspot_top10` | `time_block` (`n=6`) | -0.888 [-2.592, +1.173] | 0.3125 | **HAYIR** | -2.860 [-7.795, +0.807] |
-| `v6_1_ep50_vs_v5_2_2_1_ep50` | `all_val` | `time_block` (`n=18`) | +0.470 [-0.954, +2.101] | 0.4837 | **HAYIR** | +0.424 [-1.704, +2.397] |
+| `v6_1_ep50_vs_v5_2_2_1_ep50` | `all_test` | `time_block` (`n=18`) | +0.470 [-0.954, +2.101] | 0.4837 | **HAYIR** | +0.424 [-1.704, +2.397] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `robust_hdr_top20` | `time_block` (`n=9`) | -2.113 [-3.577, +0.650] | 0.1055 | **HAYIR** | -4.179 [-7.346, +0.689] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `high_dr_top20` | `time_block` (`n=5`) | -2.319 [-3.795, -1.065] | 0.0625 | **EVET** | -5.477 [-9.383, -2.976] |
 | `v6_1_ep50_vs_v5_2_2_1_ep50` | `hotspot_top10` | `time_block` (`n=6`) | -3.483 [-5.877, -1.755] | 0.0312 | **EVET** | -4.972 [-9.455, -1.951] |
-| `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `all_val` | `time_block` (`n=18`) | +0.087 [-1.383, +2.434] | 0.9110 | **HAYIR** | -0.308 [-2.256, +2.838] |
+| `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `all_test` | `time_block` (`n=18`) | +0.087 [-1.383, +2.434] | 0.9110 | **HAYIR** | -0.308 [-2.256, +2.838] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | +1.863 [-0.467, +5.017] | 0.2461 | **HAYIR** | +1.654 [-2.906, +7.749] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `high_dr_top20` | `time_block` (`n=5`) | +2.083 [+0.277, +3.369] | 0.2500 | **EVET** | +3.538 [-3.026, +7.522] |
 | `v5_2_2_1_molrp_vs_8bit_jpg_1_molrp` | `hotspot_top10` | `time_block` (`n=6`) | +0.032 [-1.042, +0.735] | 0.9688 | **HAYIR** | -3.205 [-6.602, -2.380] |
-| `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `all_val` | `time_block` (`n=18`) | +0.299 [-1.264, +2.638] | 0.7558 | **HAYIR** | -0.517 [-3.107, +3.725] |
+| `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `all_test` | `time_block` (`n=18`) | +0.299 [-1.264, +2.638] | 0.7558 | **HAYIR** | -0.517 [-3.107, +3.725] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `robust_hdr_top20` | `time_block` (`n=9`) | +2.843 [-1.153, +5.214] | 0.1680 | **HAYIR** | +4.748 [-2.342, +9.586] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `high_dr_top20` | `time_block` (`n=5`) | +3.428 [+1.846, +4.779] | 0.1250 | **EVET** | +8.328 [+5.098, +10.188] |
 | `v5_2_2_1_molrp_vs_8bit_minmax_1_molrp` | `hotspot_top10` | `time_block` (`n=6`) | +3.013 [-0.123, +5.378] | 0.3125 | **HAYIR** | +3.393 [-2.461, +10.203] |
-| `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `all_val` | `time_block` (`n=18`) | +1.076 [-0.468, +4.120] | 0.2159 | **HAYIR** | +0.941 [-1.049, +4.956] |
+| `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `all_test` | `time_block` (`n=18`) | +1.076 [-0.468, +4.120] | 0.2159 | **HAYIR** | +0.941 [-1.049, +4.956] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `robust_hdr_top20` | `time_block` (`n=9`) | +2.375 [-0.059, +6.123] | 0.1523 | **HAYIR** | +2.721 [-1.022, +7.765] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `high_dr_top20` | `time_block` (`n=5`) | +1.727 [-0.428, +3.123] | 0.2500 | **HAYIR** | +2.856 [-1.966, +4.984] |
 | `v5_2_2_1_ep50_vs_8bit_jpg_1_ep50` | `hotspot_top10` | `time_block` (`n=6`) | +2.137 [+1.257, +2.982] | 0.0312 | **EVET** | +1.087 [-0.669, +3.504] |
-| `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `all_val` | `time_block` (`n=18`) | +0.494 [-0.479, +2.362] | 0.4179 | **HAYIR** | -0.293 [-1.613, +2.027] |
+| `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `all_test` | `time_block` (`n=18`) | +0.494 [-0.479, +2.362] | 0.4179 | **HAYIR** | -0.293 [-1.613, +2.027] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `robust_hdr_top20` | `time_block` (`n=9`) | +1.252 [-2.082, +4.253] | 0.5547 | **HAYIR** | +0.488 [-4.414, +5.497] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `high_dr_top20` | `time_block` (`n=5`) | +1.283 [-0.671, +3.935] | 0.4375 | **HAYIR** | +1.252 [-1.548, +6.135] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `hotspot_top10` | `time_block` (`n=6`) | +2.596 [+0.457, +6.130] | 0.0312 | **EVET** | +2.112 [-1.966, +10.162] |

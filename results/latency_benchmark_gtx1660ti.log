@@ -1,0 +1,27 @@
+========================================================================
+TermalHDR Front-End Parameter & Latency Benchmark (FP32, B=1)
+========================================================================
+Timestamp : 2026-12-28 12:16:33
+GPU       : NVIDIA GeForce GTX 1660 Ti
+PyTorch   : 2.14.1+cu126 (CUDA 12.6)
+Platform  : Windows-11-10.0.26300-SP0
+Input     : B=1, C=1, H=512, W=640, dtype=float32
+Protocol  : warmup=30, timed_iters=100, CUDA Event sync
+------------------------------------------------------------------------
+Model      : v6.0 (LearnableYChromaHDR) [configs/v60_ychroma_resnet50.yaml]
+  Params   : total=30 | trainable=30 | spatial_unet=0 | other=30
+  Fwd      : mean=11.21 ms | median=11.69 ms | p95=14.20 ms (89.2 FPS)
+  Fwd+Bwd  : mean=28.16 ms | median=24.74 ms | p95=45.06 ms
+------------------------------------------------------------------------
+Model      : v6.1 (LearnableYChromaHDRv61) [configs/v61_ychroma_resnet50.yaml]
+  Params   : total=29 | trainable=29 | spatial_unet=0 | other=29
+  Fwd      : mean=6.33 ms | median=6.31 ms | p95=8.34 ms (157.9 FPS)
+  Fwd+Bwd  : mean=19.84 ms | median=18.87 ms | p95=27.78 ms
+------------------------------------------------------------------------
+Model      : v5.2.2.1 (8-Bant + SpatialHDRUNet) [configs/v522_resnet50.yaml]
+  Params   : total=28,212 | trainable=28,212 | spatial_unet=27,722 | other=490
+  Fwd      : mean=16.38 ms | median=15.76 ms | p95=21.58 ms (61.1 FPS)
+  Fwd+Bwd  : mean=52.65 ms | median=49.76 ms | p95=69.14 ms
+------------------------------------------------------------------------
+Speedup v6.1 vs v6.0 : Fwd -43.5% (11.21 -> 6.33 ms) | Fwd+Bwd -29.5% (28.16 -> 19.84 ms)
+========================================================================
