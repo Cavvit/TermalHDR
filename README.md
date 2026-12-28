@@ -15,7 +15,7 @@ Projede bilimsel dürüstlük gereği iki fazlı geliştirme geçmişinin tamam�
    - Bağımsız kod ve metodoloji denetimi sonucunda: **(a)** rastgele kare bölünmesinde `117/117` video sekansı sızıntısı olduğu (`~77.7% mAP@0.5` skorlarının bu yüzden şiştiği), **(b)** `best.pt` vs `Ep 50` seçim asimetrisinin `μLRP@0.50`'yi tek başına `+2.16` puan kaydırdığı ve **(c)** kodda 5 somut teknik hata (`metrics.py` `0.25/0.50` LRP eşik karışması, `v6.0` ölü `31×31` blok + yıkıcı `y_sharp` son-germesi + dar parametre sınırları, çift çarpılmış palet regularization `0.02×0.01`) bulunduğu doğrulandı.
 2. **Faz 2 (Güncel Ana Sonuçlar — Resmi Sızıntısız Teledyne FLIR ADAS v2 + `v6.1` Düzeltmeleri — [`results/official_val_50ep/official_clean_val_results.md`](results/official_val_50ep/official_clean_val_results.md)):**
    - Kod hatalarının tamamı düzeltilip birim testleriyle (`tests/test_hdr_pipeline.py`) kilitlendi.
-   - Teledyne FLIR resmi `images_thermal_val` (`1,125` ortak kare, `17` ayrık video) ve `video_thermal_test` (`3,749` kare, `8` ayrık video) setleri CRC32 doğrulamasıyla indirildi (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`).
+   - Teledyne FLIR resmi `images_thermal_val` (`1,144` ortak kare [`19` boş GT karesi dahil `skip_empty=False`; eğitim içi dolu-kare takibinde `1,125` kare], `17` ayrık video) ve `video_thermal_test` (`3,749` ham kare / `2,151` doğrulanmış gerçek `uint16` kare, `8` / `6` ayrık video) setleri CRC32 doğrulamasıyla indirildi (`train ∩ val = 0`, `train ∩ test = 0`, `val ∩ test = 0`).
    - Tüm modeller sızıntısız resmi bölünmede **birebir aynı 50-epoch protokolü ve simetrik checkpoint seçim kurallarıyla** sıfırdan eğitildi.
 
 ---
@@ -139,15 +139,19 @@ TermalHDR/
 
 ---
 
-## 3. Mimari Evrim ve Ön-Katman Gecikmesi (`GTX 1660 Ti 6 GB`, FP32, `512×640`)
+## 3. Mimari Evrim ve Ön-Katman Gecikmesi (`GTX 1660 Ti 6 GB`, FP32, `B=1`, `512×640`)
 
-| Model | Ön-Katman Mimarisi | Ön-Katman Param | Ön-Katman Fwd (`B=1`) | Ön-Katman Fwd+Bwd | Uçtan-Uca (`16-bit → Tespit`) |
+Tekrarlanabilir ön-katman ölçümü (`scripts/benchmark_hdr_latency.py` → [`results/latency_benchmark_gtx1660ti.log`](results/latency_benchmark_gtx1660ti.log)): NVIDIA GTX 1660 Ti (6 GB VRAM), PyTorch `2.14.1+cu126`, FP32, `B=1`, `512×640`, **sentetik 14-bit termal dağılım** girdisi, `30` ısınma + `100` ölçüm iterasyonu, CUDA Event senkronizasyonu.
+
+| Model | Ön-Katman Mimarisi | Ön-Katman Param | Ön-Katman Fwd (`B=1`, ort. / med.) | Ön-Katman Fwd+Bwd (`B=1`, ort. / med.) | Ön-Katman Hız (`B=1`) |
 | :--- | :--- | ---: | :---: | :---: | :---: |
-| `8bit_jpg_1` | FLIR kapalı-kutu kamera ISP 8-bit JPG (ön-katman yok) | `0` | `—` | `—` | `133.57 ms` (`7.49 FPS`) |
-| `8bit_minmax_1` | Kare-bazlı doğrusal 16→8 bit min-max | `0` | `<0.5 ms` | `—` | `~134 ms` (`~7.46 FPS`) |
-| `v5.1` / `v5.2.2.1` | `LearnableHDRLayer`: Plateau `γ-CDF` + DDE + `DR-Gate` + 8 Gauss bandı + highlight/log + `SpatialHDRUNet` (`ch=16`, DW-Sep, 1/2 ölçek) | `28,209`–`28,212` *(U-Net: `27,722`)* | `14.47–15.23 ms` | `~41 ms` | `~148.5 ms` (`~6.73 FPS`) |
-| `v6.0` *(Faz 1)* | `LearnableYChromaHDR`: Plateau `γ-CDF` + DDE + `31×31` yerel kontrast + `y_sharp` + 6-ankraj Soft-Ironbow `(Cr,Cb)` | `30` | `8.47–9.08 ms` | `29.18 ms` | `~142 ms` (`~7.04 FPS`) |
-| **`v6.1` *(Faz 2, 29p)*** | **`LearnableYChromaHDRv61`:** Vektörize `scatter_add_` Plateau `γ-CDF` (kimlik-koruyucu `DR-Gate` karışımlı) + `4×4` strided quantile + çok-ölçekli DDE + çift-hedefli `highlight_tail` (`Y` & `Cr,Cb`) + 6-ankraj Soft-Ironbow | **`29`** | **`5.73 ms`** *(`174.5 FPS`, `-36.9%`)* | **`17.84 ms`** *(`-38.9%`)* | **`~139 ms`** *(`~7.18 FPS`)* |
+| `8bit_jpg_1` | FLIR kapalı-kutu kamera ISP 8-bit JPG (ön-katman yok) | `0` | `—` | `—` | `—` |
+| `8bit_minmax_1` | Kare-bazlı doğrusal 16→8 bit min-max | `0` | `<0.5 ms` *(tahmini)* | `—` | `—` |
+| `v5.2.2.1` | `LearnableHDRLayer`: Plateau `γ-CDF` + DDE + `DR-Gate` + 8 Gauss bandı + highlight/log + `SpatialHDRUNet` (`ch=16`, DW-Sep, 1/2 ölçek) | `28,212` *(U-Net: `27,722` + `490`)* | `16.38 ms` / `15.76 ms` | `52.65 ms` / `49.76 ms` | `61.1 FPS` |
+| `v6.0` *(Faz 1)* | `LearnableYChromaHDR`: Plateau `γ-CDF` + DDE + `31×31` yerel kontrast + `y_sharp` + 6-ankraj Soft-Ironbow `(Cr,Cb)` | `30` | `11.21 ms` / `11.69 ms` | `28.16 ms` / `24.74 ms` | `89.2 FPS` |
+| **`v6.1` *(Faz 2, 29p)*** | **`LearnableYChromaHDRv61`:** Vektörize `scatter_add_` Plateau `γ-CDF` (kimlik-koruyucu `DR-Gate` karışımlı) + `4×4` strided quantile + çok-ölçekli DDE + çift-hedefli `highlight_tail` (`Y` & `Cr,Cb`) + 6-ankraj Soft-Ironbow | **`29`** | **`6.33 ms`** / **`6.31 ms`** *(`-43.5%` vs v6.0)* | **`19.84 ms`** / **`18.87 ms`** *(`-29.5%` vs v6.0)* | **`157.9 FPS`** |
+
+> **Tam Sistem Çıkarımı & Donanım Ayrımı:** Yerel GTX 1660 Ti yalnızca kod doğrulama, yukarıdaki izole ön-katman gecikme ölçümü ve Live Studio için kullanılmıştır (Faz 1 ön-denemesinde tek-kare `B=1` FP32 tam Faster R-CNN `8bit_jpg` baseline'ı GTX 1660 Ti üzerinde `133.57 ms` / `7.49 FPS` olarak gözlenmiştir). Faz 2'deki tüm 50-epoch model eğitimleri ve 2,151 karelik bağımsız test tam-sistem çıkarımları (`Faster R-CNN ResNet-50 FPN v2`, `512×640`, `batch_size=8`, AMP) **Google Colab GPU (NVIDIA L4/A100)** üzerinde gerçekleştirilmiş ve **`18.6–20.8 FPS`** (`v6_1`: `~20.1 FPS`) hızında tamamlanmıştır.
 
 ---
 

@@ -3,9 +3,9 @@
 - **Üretim Tarihi:** `2026-12-26 22:07:48`
 - **Bölünme ve Bütünlük:** `test` (`2,151` ortak kare, `256` boş GT karesi dahil `skip_empty=False`, `6` ayrık video sekansı)
 - **Değerlendirilen Model Sayısı:** `8` (`8bit_jpg_1_ep50, 8bit_minmax_1_ep50, v5_2_2_1_ep50, v6_1_ep50, 8bit_jpg_1_molrp, 8bit_minmax_1_molrp, v5_2_2_1_molrp, v6_1_molrp`)
-- **Metrik Tanımları:** 101-noktalı COCO-stili AP (maskeli GT eşleştirmeli, score>=0.05), LRP (Oksuz et al., ECCV 2018 / TPAMI 2021), TIDE-benzeri (FP-Suppression ΔAP), FLIR-uyarlı MR⁻² (`[10⁻², 10⁰]` FPPI, ignore/reasonable alt kümesiz, 0 GT → N/A), Video-Kümeli & Zaman-Bloklu Eşleştirilmiş Bootstrap (%95 CI) + Eşleştirilmiş Küme Permütasyon `p`-değeri.
+- **Metrik Tanımları:** 101-noktalı COCO-stili AP (maskeli GT eşleştirmeli, score>=0.05), LRP (Oksuz et al., ECCV 2018 / TPAMI 2022), TIDE-benzeri (FP-Suppression ΔAP), FLIR-uyarlı MR⁻² (`[10⁻², 10⁰]` FPPI, ignore/reasonable alt kümesiz, 0 GT → N/A), Video-Kümeli & Zaman-Bloklu Eşleştirilmiş Bootstrap (%95 CI) + Eşleştirilmiş Küme Permütasyon `p`-değeri.
 
-## 1. Ana Karşılaştırma Tablosu — `all_test` (2,151 Kare, 6 Video, 8 Sınıf)
+## 1. Ana Karşılaştırma Tablosu — `all_test` (2,151 Kare, 6 Video, 8 Eğitim / 5 Aktif Test Sınıfı)
 
 | Model | mAP@0.5 | mAP@0.5:0.95 | moLRP-Score (↑) | μLRP@0.50 (↑) | VRU μLRP (↑) | person MR⁻² (↓) | FP@0.50 (↓) | BG@0.50 (↓) | AP_S |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -18,7 +18,7 @@
 | **v5_2_2_1_molrp** | 42.92 | 26.91 | 24.19 | 26.11 | 41.68 | 23.46% | 5,984 | 3,681 | 42.04 |
 | **v6_1_molrp** | 41.83 | 26.24 | 23.20 | 25.91 | 42.42 | 22.66% | 5,675 | 3,264 | 39.84 |
 
-## 2. Yüksek Dinamik Aralık — `robust_hdr_top20` (443 Kare, 8 Sınıf)
+## 2. Yüksek Dinamik Aralık — `robust_hdr_top20` (443 Kare, 8 Eğitim / 5 Aktif Test Sınıfı)
 
 | Model | mAP@0.5 | mAP@0.5:0.95 | moLRP-Score (↑) | μLRP@0.50 (↑) | VRU μLRP (↑) | person MR⁻² (↓) | FP@0.50 (↓) | BG@0.50 (↓) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -129,6 +129,8 @@
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `robust_hdr_top20` | `sequence` (`n=3`) | +1.252 [-3.426, +6.969] | 0.7500 | **HAYIR** | +0.488 [-5.537, +4.450] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `high_dr_top20` | `sequence` (`n=2`) | +1.283 [-2.645, +1.690] | 1.0000 | **HAYIR** | +1.252 [-1.735, +1.622] |
 | `v5_2_2_1_ep50_vs_8bit_minmax_1_ep50` | `hotspot_top10` | `sequence` (`n=2`) | +2.596 [+0.723, +4.869] | 0.5000 | **EVET** | +2.112 [-0.580, +6.529] |
+
+> **Küçük Küme Uyarı Notu (`n ≤ 3`):** `high_dr_top20` (`n=2`), `hotspot_top10` (`n=2`) ve `robust_hdr_top20` (`n=3`) alt dilimlerinde değerlendirme betiği `Anlamlı?` sütununu yalnızca `%95` bootstrap güven aralığının sıfırı dışlamasına göre otomatik işaretlemiştir. Ancak `n=2` videoda iki yönlü eşleştirilmiş küme tam permütasyon testinin teorik alt sınırı `p ≥ 0.50` olduğundan, `n=2` dilimlerindeki `EVET` etiketleri istatistiksel anlamlılık kanıtı olarak yorumlanmamalıdır.
 
 ## 6. Zaman-Bloklu Eşleştirilmiş Bootstrap (`B = 10,000`, Blok Boyutu: `~125` Ardışık Kare)
 
