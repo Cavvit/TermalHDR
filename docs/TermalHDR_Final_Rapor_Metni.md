@@ -269,7 +269,7 @@ Takvim Açıklaması: Tablo 4'teki haftalar 2026–2027 Güz Dönemi akademik ta
 
 RİSK YÖNETİMİ
 
-TermalHDR projesinde veri bölünmesi, Colab GPU bütçesi, ön-katman kararlılığı ve değerlendirme protokolü kaynaklı başlıca teknik riskler ile uygulanan önleyici ve düzeltici önlemler Tablo 5'te özetlenmiştir.
+TermalHDR projesinde veri bölünmesi, Colab GPU bütçesi, ön-katman kararlılığı ve değerlendirme protokolü kaynaklı başlıca teknik riskler ile uygulanan önleyici ve düzeltici tedbirler Tablo 5'te özetlenmiştir.
 
 Tablo 5. Proje Risk Yönetimi Matrisi ve Alınan Önlemler
 
@@ -387,7 +387,7 @@ Deney bulguları ve mevcut kısıtlar doğrultusunda sonraki adımlar dört baş
 
 PROJENİN SÜRDÜRÜLEBİLİR KALKINMA İLE İLİŞKİSİ
 
-Birleşmiş Milletler'in 2015'te kabul ettiği 17 Sürdürülebilir Kalkınma Amacı (SDG), mühendislik tasarımlarının teknik başarım yanında insan güvenliği ve kaynak kullanımı açısından da değerlendirilmesini gerektirir. BM 2024 SDG Raporu [16], küresel hedeflerin gerisinde kalındığını ve ortalama sıcaklık artışının sanayi öncesi dönemin yaklaşık 1,45°C üzerine çıktığını bildirir. Bu tablo, görüntü işleme ve yapay zekâ çalışmalarında daha hafif, düşük kaynak tüketimli çözümler geliştirmeyi öne çıkarır.
+Birleşmiş Milletler'in 2015'te kabul ettiği 17 Sürdürülebilir Kalkınma Amacı (SDG), mühendislik tasarımlarının teknik başarım yanında insan güvenliği ve kaynak kullanımı açısından da değerlendirilmesini gerektirir. BM 2024 SDG Raporu [16], küresel hedeflerin gerisinde kalındığını ve ortalama sıcaklık artışının sanayi öncesi dönemin yaklaşık 1,45°C üzerine çıktığını bildirir. Bu nedenle görüntü işleme ve yapay zekâ çalışmalarında daha hafif, düşük kaynak tüketimli çözümler geliştirmek öne çıkar.
 
 TermalHDR projesinde ağır dedektör omurgalarına geçmek veya kamera donanımını yenilemek yerine, mevcut 14/16-bit ham LWIR verisini 29 parametreli (v6.1, 6,33 ms) hafif bir ön-katmanla işlemek hedeflenmiştir. Projenin ilgili BM Sürdürülebilir Kalkınma Amaçları ile eşleşmesi Tablo 11'de özetlenmiştir.
 
@@ -433,7 +433,7 @@ TermalHDR yaklaşımının saha kullanımına yönelik etkileri aşağıda insan
 
 Sağlık ve İş Sağlığı–Güvenliği (İSG) Üzerindeki Etkiler
 
-Projenin kullandığı uzun dalga kızılötesi (LWIR, 8–14 µm) termal kameralar pasif sensörlerdir. Ortama lazer (LiDAR), elektromanyetik dalga (radar) veya iyonlaştırıcı ışınım yaymazlar. Bu nedenle insan sağlığı veya göz güvenliği açısından aktif radyasyon riski oluşturmazlar. Ders kapsamındaki iş sağlığı ve güvenliği seminerinde paylaşılan ILO [17] (yılda 395 milyon iş kazası) ve 2025 SGK verileri [18] (766.039 iş kazası, 1.931 ölüm) iş kazalarının boyutunu ortaya koyar. İş güvenliği literatüründe sıkça anılan Heinrich kuralına [19] göre de kazaların büyük bölümü (%88 emniyetsiz davranış, %10 emniyetsiz durum) önlenebilir niteliktedir. TermalHDR sistemi, gece sürüşünde, sisli/dumanlı ortamlarda ve sıcak makine veya egzoz gibi yüksek dinamik aralıklı arka planların önünde yaya ve çalışan görünürlüğünü korumaya yardımcı olarak trafik ve iş kazalarını azaltmayı hedefler.
+Projenin kullandığı uzun dalga kızılötesi (LWIR, 8–14 µm) termal kameralar pasif sensörlerdir. Ortama lazer (LiDAR), elektromanyetik dalga (radar) veya iyonlaştırıcı ışınım yaymazlar. Bu nedenle insan sağlığı veya göz güvenliği açısından aktif radyasyon riski oluşturmazlar. ILO verileri [17] (2019 yılı için yılda yaklaşık 395 milyon ölümcül olmayan iş yaralanması) ve SGK 2025 istatistikleri [18] (4/a kapsamındaki sigortalılarda 766.039 iş kazası, 1.931 ölüm) iş kazalarının boyutunu ortaya koyar. İş güvenliği literatüründe tarihsel bir yaklaşım olarak bilinen Heinrich sınıflandırması [19] da kazaların önemli bir bölümünün önlenebilir insan davranışı ve ortam koşullarından kaynaklandığına işaret eder (1931 tarihli çalışmada %88 emniyetsiz davranış, %10 emniyetsiz durum olarak raporlanmıştır). TermalHDR sistemi, gece sürüşünde, sisli/dumanlı ortamlarda ve sıcak makine veya egzoz gibi yüksek dinamik aralıklı arka planların önünde yaya ve çalışan görünürlüğünü korumaya yardımcı olarak trafik ve iş kazalarını azaltmayı hedefler.
 
 Çevre Üzerindeki Etkiler
 
@@ -479,7 +479,7 @@ KAYNAKÇA
 
 [17] International Labour Organization (ILO). (2023). A Call for Safer and Healthier Working Environments, International Labour Office, Geneva.
 
-[18] Sosyal Güvenlik Kurumu (SGK). (2025). İş Kazası ve Meslek Hastalığı İstatistikleri (Ders İSG Semineri Verileri), T.C. Sosyal Güvenlik Kurumu, Ankara.
+[18] Sosyal Güvenlik Kurumu (SGK). (2025). SGK İstatistik Yıllıkları: İş Kazası ve Meslek Hastalıkları İstatistikleri (4/a Kapsamındaki Sigortalılar), T.C. Sosyal Güvenlik Kurumu, Ankara, https://www.sgk.gov.tr/.
 
 [19] Heinrich, H. W. (1931). Industrial Accident Prevention: A Scientific Approach, McGraw-Hill, New York.
 
