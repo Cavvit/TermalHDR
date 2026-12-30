@@ -403,7 +403,7 @@ Geliştirme sürecinde ilk rastgele veri bölünmesinde video sızıntısı ve k
 
 Projenin kod geliştirme, hata ayıklama, literatür taraması ve rapor düzenleme aşamalarında yapay zekâ araçlarından yardımcı olarak yararlanılmıştır. Bu araçlardan elde edilen tüm teknik içerik ve sayısal değerler kaynak kod ve deney çıktıları üzerinden kontrol edilmiş, çalışmanın nihai kararları ve sorumluluğu öğrenci tarafından üstlenilmiştir. Veri mahremiyeti açısından çalışma yalnızca akademik araştırmaya açık Teledyne FLIR ADAS v2 veri setiyle yürütülmüştür. LWIR termal görüntüler yüz biyometrisi veya plaka karakteri üretmediği için kişisel veri mahremiyeti doğal olarak korunur.
 
-Bu Seçmeli Tasarım I proje raporunun bilimsel etik ilkelere uyularak hazırlandığını ve yararlanılan literatür kaynaklarının metin içinde ve kaynakçada eksiksiz gösterildiğini beyan ederim. Aşağıdaki Tablo 12, teslim aşamasında danışman kontrolünde yapılacak Turnitin benzerlik taraması sonuçlarının girilmesi için şablon olarak bırakılmıştır.
+Bu Seçmeli Tasarım I proje raporunun bilimsel etik ilkelere uyularak hazırlandığını ve yararlanılan literatür kaynaklarının metin içinde ve kaynakçada eksiksiz gösterildiğini beyan ederim. Rapor, Atatürk Üniversitesi DBS Turnitin sistemi üzerinden 30.12.2026 tarihinde taranmıştır (Turnitin Yazılı Ödev Numarası: 3121057020; alıntılar, kaynakça ve 5 kelimeden kısa eşleşmeler hariç). Raporun geneli için Turnitin benzerlik endeksi %2 (internet kaynakları %2, yayınlar %1, öğrenci ödevleri %1) olarak elde edilmiş; bölüm bazlı dağılım Turnitin Orijinallik Raporu eşleşmelerinden hesaplanarak Tablo 12'de sunulmuştur.
 
 Tablo 12. Turnitin Benzerlik Oranları Beyan Tablosu
 
@@ -602,9 +602,9 @@ KAYNAKÇA
 
 | Rapor Bölümleri | Raporun Benzerlik Oranı (%) | Maksimum Oran (%) |
 |---|---|---|
-| Giriş | [Turnitin sonrası yazılacak] | 30 |
-| Kuramsal Temeller | [Turnitin sonrası yazılacak] | 30 |
-| Materyal ve Metot | [Turnitin sonrası yazılacak] | 35 |
-| Araştırma Bulguları ve Tartışma | [Turnitin sonrası yazılacak] | 20 |
-| Sonuçlar | [Turnitin sonrası yazılacak] | 20 |
-| Raporun Geneli | [Turnitin sonrası yazılacak] | 25 |
+| Giriş | 0 | 30 |
+| Kuramsal Temeller | <1 (0,3) | 30 |
+| Materyal ve Metot | 1,4 | 35 |
+| Araştırma Bulguları ve Tartışma | <1 (0,4) | 20 |
+| Sonuçlar | 0 | 20 |
+| Raporun Geneli (Turnitin #3121057020) | 2 | 25 |
