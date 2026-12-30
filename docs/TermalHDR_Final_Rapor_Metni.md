@@ -213,7 +213,7 @@ Tablo 1. TermalHDR Ön-Katman Bileşenlerinin Literatür Kökeni ve Entegrasyonu
 
 2.5. Nesne Tespiti Değerlendirme Metrikleri ve Metodolojik Güvenilirlik
 
-Nesne tespit modellerini yalnızca MS-COCO standardındaki [12] ortalama kesinlik (mAP@0.5 ve mAP@0.5:0.95) değerleriyle ölçmek yeterli değildir. Özellikle güvenlik odaklı sürüş senaryolarında bu metrikler yanlış pozitif yükünü, kutu konumlandırma sıkılığını ve güven eşiği davranışını gizleyebilir. Bu nedenle Oksuz vd. [13] tarafından geliştirilen Konumlandırma–Geri Çağırma–Kesinlik (LRP / moLRP) hatası, kutu örtüşme kalitesi ile yanlış pozitif ve yanlış negatif oranlarını tek bir ölçütte birleştirir. Bolya vd. [14] tarafından sunulan TIDE hata ayrıştırması ise toplam mAP kaybının sınıflandırma, konumlandırma, arka plan karışıklığı ve kaçırılan nesneler arasında nasıl dağıldığını gösterir. Yaya güvenliği için Dollár vd. [15] tarafından standartlaştırılan log-ortalama kaçırma oranı (MR^-2) kullanılır. Bu çalışmada dört metrik grubu birlikte değerlendirilmiş ve video kümesi düzeyinde eşleştirilmiş bootstrap uygulanmıştır.
+Nesne tespit modellerini yalnızca MS-COCO standardındaki [12] ortalama kesinlik (mAP@0.5 ve mAP@0.5:0.95) değerleriyle ölçmek yeterli değildir. Özellikle güvenlik odaklı sürüş senaryolarında bu metrikler yanlış pozitif yükünü, kutu konumlandırma sıkılığını ve güven eşiği davranışını gizleyebilir. Bu nedenle Oksuz vd. [13] tarafından geliştirilen Konumlandırma–Geri Çağırma–Kesinlik (LRP / moLRP) hatası, kutu örtüşme kalitesi ile yanlış pozitif ve yanlış negatif oranlarını tek bir ölçütte birleştirir. Bolya vd. [14] tarafından sunulan TIDE hata ayrıştırması ise toplam mAP kaybının sınıflandırma, konumlandırma, arka plan karışıklığı ve kaçırılan nesneler arasında nasıl dağıldığını gösterir. Yaya güvenliği için Dollár vd. [15] tarafından standartlaştırılan log-ortalama kaçırma oranı (MR⁻²) kullanılır. Bu çalışmada dört metrik grubu birlikte değerlendirilmiş ve video kümesi düzeyinde eşleştirilmiş bootstrap uygulanmıştır.
 
 MATERYAL ve YÖNTEM
 
@@ -229,7 +229,7 @@ Tablo 2. Resmi FLIR ADAS v2 Sızıntısız 3-Parçalı Veri Bölünmesi
 
 3.2. Uçtan Uca Sistem Mimarisi ve Referans Dedektör Omurgası
 
-Önerilen TermalHDR yapısında, Şekil 1'de görüldüğü gibi kapalı-kutu 8-bit ISP/AGC adımı çıkarılarak 14/16-bit ham LWIR görüntüsü doğrudan türevlenebilir bir HDR ön-katmanına verilir. Bu katmandan çıkan 3-kanallı tensör Faster R-CNN ResNet-50 FPN v2 [2, 3, 4] omurgasına beslenir. Tüm modellerde ImageNet ön-eğitimli ResNet-50 omurgası kullanılmış, FPN, RPN ve ROI başlık katmanları ise COCO ön-eğitimi olmadan sıfırdan eğitilmiştir. Eğitim sırasında sınıflandırma, kutu regresyonu ve düzenlileştirme kayıplarından gelen gradyanlar hem dedektör ağırlıklarını hem de HDR ön-katmanının parametrelerini birlikte günceller. Tüm deneylerde giriş yeniden boyutlandırma aralığı 640–800 piksel ve eğitilebilir omurga katman sayısı 5 olarak sabitlenmiştir.
+Önerilen TermalHDR yapısında, Şekil 1'de görüldüğü gibi kapalı-kutu 8-bit ISP/AGC adımı çıkarılarak 14/16-bit ham LWIR görüntüsü doğrudan türevlenebilir bir HDR ön-katmanına verilir. Bu katmandan çıkan 3-kanallı tensör Faster R-CNN ResNet-50 FPN v2 [2, 3, 4] omurgasına beslenir. Tüm modellerde ImageNet ön-eğitimli ResNet-50 omurgası kullanılmış, FPN, RPN ve ROI başlık katmanları ise COCO ön-eğitimi olmadan sıfırdan eğitilmiştir. Eğitim sırasında sınıflandırma, kutu regresyonu ve düzenlileştirme kayıplarından gelen gradyanlar hem dedektör ağırlıklarını hem de HDR ön-katmanının parametrelerini birlikte günceller. Tüm deneylerde giriş yeniden boyutlandırma sınırları kısa kenar 640 piksel, uzun kenar en fazla 800 piksel (min_size=640, max_size=800) ve eğitilebilir omurga katman sayısı 5 olarak sabitlenmiştir.
 
 Şekil 1. TermalHDR uçtan uca sistem mimarisi ve klasik 8-bit ISP akışı ile karşılaştırması.
 
@@ -253,7 +253,7 @@ Modeller literatürde yaygın dört değerlendirme metrik grubuyla ölçülmüş
 
 3.6. Yazılım Altyapısı, Doğrulama Testleri ve TermalHDR Live Studio
 
-Veri yükleme, HDR katmanları, eğitim ve değerlendirme kodları Python 3 ve PyTorch tabanlı modüler bir paket (termalhdr) olarak hazırlanmış ve açık kaynak GitHub deposunda paylaşılmıştır. Ön-katman gradyan akışı, maskeli GT eşleştirmesi, boş-GT yanlış pozitif sayımı, sıfır-GT MR^-2 koruması, eşik ayrımı ve video sızıntısız bölme kuralları 21 otomatik birim testiyle (pycocotools çapraz kontrolü dahil, 21/21 başarılı) doğrulanmıştır. Final testi öncesinde kod tabanı ve tek birincil hipotez ön-kayıt belgesi git sürüm etiketiyle kilitlenmiş, test çıktıları da ayrı bir etiketle arşivlenmiştir. Ayrıca yerel GTX 1660 Ti üzerinde modelleri görsel olarak karşılaştırmak için web tabanlı TermalHDR Live Studio arayüzü geliştirilmiştir.
+Veri yükleme, HDR katmanları, eğitim ve değerlendirme kodları Python 3 ve PyTorch tabanlı modüler bir paket (termalhdr) olarak hazırlanmış ve açık kaynak GitHub deposunda paylaşılmıştır. Ön-katman gradyan akışı, maskeli GT eşleştirmesi, boş-GT yanlış pozitif sayımı, sıfır-GT MR⁻² koruması, eşik ayrımı ve video sızıntısız bölme kuralları 21 otomatik birim testiyle (pycocotools çapraz kontrolü dahil, 21/21 başarılı) doğrulanmıştır. Final testi öncesinde kod tabanı ve tek birincil hipotez ön-kayıt belgesi git sürüm etiketiyle kilitlenmiş, test çıktıları da ayrı bir etiketle arşivlenmiştir. Ayrıca yerel GTX 1660 Ti üzerinde modelleri görsel olarak karşılaştırmak için web tabanlı TermalHDR Live Studio arayüzü geliştirilmiştir.
 
 İŞ PLANI
 
@@ -269,7 +269,7 @@ Takvim Açıklaması: Tablo 4'teki haftalar 2026–2027 Güz Dönemi akademik ta
 
 RİSK YÖNETİMİ
 
-Derin öğrenme tabanlı kızılötesi nesne tespit projeleri veri sızıntısı, donanım/bulut hesaplama kısıtları, optimizasyon kararsızlıkları ve değerlendirme yanlılıkları gibi çok boyutlu mühendislik riskleri barındırır. Bu bölümde TermalHDR projesinin tasarım, eğitim, doğrulama ve raporlama aşamalarında öngörülen başlıca riskler, olasılık–etki dereceleri ve bu riskleri yönetmek için oluşturulan önleyici/düzeltici eylem planları (Tablo 5) yer alır.
+TermalHDR projesinde veri bölünmesi, Colab GPU bütçesi, ön-katman kararlılığı ve değerlendirme protokolü kaynaklı başlıca teknik riskler ile uygulanan önleyici ve düzeltici önlemler Tablo 5'te özetlenmiştir.
 
 Tablo 5. Proje Risk Yönetimi Matrisi ve Alınan Önlemler
 
@@ -303,7 +303,7 @@ Tablo 7. Resmi Doğrulama Kümesi (all_val: 1.144 Kare, 17 Video, 8 Sınıf) Sim
 
 Havuz metriklerinin yanında video bazlı dağılım da incelenmiştir. v6_1_ep50 ile 8bit_jpg_1_ep50 karşılaştırmasında, bir videoyu dışarıda bırakma (LOVO) analizi dört temel metriğin tamamında 17/17 katmanda pozitif kalmıştır (mAP@0.5: [+0,629, +2,559]; mAP@0.5:0.95: [+0,866, +2,156]; moLRP-Score: [+0,689, +1,362]; μLRP@0.50: [+0,282, +0,492]). Video-kümeli bootstrap (n=17, B=1.000) ΔμLRP@0.50 = +0,373 (%95 CI [+0,087, +0,705], p=0,0260) vermiştir. Ancak 17 videonun eşit ağırlıkla değerlendirildiği exact sign-flip testinde fark anlamlı değildir (mAP@0.5: 11/17, p=0,8976; mAP@0.5:0.95: 9/17, p=0,9694; moLRP: 8/17, p=0,8292; μLRP@0.50: 12/17, p=0,1435). Bu durum, kazanımın tüm kısa videolara eşit dağılmadığını ve yoğun sürüş sekanslarında toplandığını gösterir.
 
-Doğrulama kümesinin yüksek dinamik aralıklı robust_hdr_top20 diliminde (229 kare, 6/17 video) 8bit_jpg_1_ep50 gerilemiştir (mAP@0.5: 45,24; mAP@0.5:0.95: 27,64; moLRP: 25,09). Bu dilimde v6_1_ep50 mAP@0.5:0.95 (%29,97) ve moLRP-Score (27,44) değerlerinde birinci, μLRP@0.50'de ise 39,57 (v5_2_2_1_ep50: 39,84) ile ikinci olmuştur. Dilim yalnızca 6 videodan oluştuğu ve ilk iki video karelerin %69,4'ünü kapsadığı için bootstrap güven aralığı sıfırı içerir (ΔμLRP@0.50 = +1,377, %95 CI [-0,273, +1,876], p=0,0860). Bu doğrulama sonuçlarının ardından bağımsız test için tek bir birincil hipotez (v6_1_ep50 − 8bit_jpg_1_ep50, mAP@0.5:0.95) önceden sabitlenmiştir.
+Doğrulama kümesinin yüksek dinamik aralıklı robust_hdr_top20 diliminde (229 kare, 6/17 video) 8bit_jpg_1_ep50 gerilemiştir (mAP@0.5: 45,24; mAP@0.5:0.95: 27,64; moLRP: 25,09). Bu dilimde v6_1_ep50 mAP@0.5:0.95 (%29,97) ve moLRP-Score (27,44) değerlerinde birinci, μLRP@0.50'de ise 39,57 (v5_2_2_1_ep50: 39,84; 8bit_minmax_1_ep50: 38,98; 8bit_jpg_1_ep50: 38,19) ile ikinci olmuştur. Dilim yalnızca 6 videodan oluştuğu ve ilk iki video karelerin %69,4'ünü kapsadığı için bootstrap güven aralığı sıfırı içerir (ΔμLRP@0.50 = +1,377, %95 CI [-0,273, +1,876], p=0,0860). Bu doğrulama sonuçlarının ardından bağımsız test için tek bir birincil hipotez (v6_1_ep50 − 8bit_jpg_1_ep50, mAP@0.5:0.95) önceden sabitlenmiştir.
 
 7.2. Bağımsız Final Testi: Ep50 ve Eşiksiz moLRP Karşılaştırması (Test: 2.151 Kare, 6 Video)
 
@@ -337,13 +337,13 @@ v6.1'in öğrenilen parametre kayıtları incelendiğinde üç parametrenin sın
 
 Bağımsız test öncesinde ön-kayıt altına alınan tek birincil hipotezde (v6_1_ep50 − 8bit_jpg_1_ep50, mAP@0.5:0.95, 2.151 kare, 6 video, B=2.000, seed=42), nokta tahmini Δ = +1,084 puandır (25,069'a karşı 23,985). LOVO analizinde 6/6 katmanın tamamında pozitif kalınmıştır ([+0,426, +2,880]). Ancak LOVO 6/6 sonucu her videoda kazanıldığı anlamına gelmez. Bireysel video kıyaslamasında v6_1_ep50 3/6 videoda önde, 3/6 videoda geridedir. Havuzlanmış 2.151 kare üzerindeki video-kümeli %95 güven aralığı [-0,308, +10,571], eşleştirilmiş küme tam permütasyon p-değeri ise 0,2188 çıkmıştır. Altı videonun ayrı mAP farklarının ağırlıksız ortalamasındaki exact sign-flip testi de p = 0,46875 vermiştir (mAP@0.5 için Δ = +0,437, %95 CI [-1,646, +12,633], p = 0,8438, 4/6 LOVO). Güven aralığı sıfırı içerdiği için birincil hipotez istatistiksel olarak kesinleşmemiştir. Ayrıca 8bit_minmax_1_ep50 (24,80) ile v6_1_ep50 arasındaki fark yalnızca +0,27 puandır. Buna göre JPG'ye karşı görülen +1,084 puanlık farkın yaklaşık +0,82 puanı parametresiz doğrusal 16-bit ölçeklemeden gelir.
 
-Şekil 6'daki video kırılımı, güven aralığının neden bu kadar geniş çıktığını açıklar. Düşük kontrastlı gece sahneleri içeren video-4FRnNpmSmwktFJKjg (338 kare) ve video-vbrSzr4vFTm5QwuGH (208 kare) videolarında 8bit_jpg_1_ep50 %53,65 ve %46,35 mAP@0.5:0.95 değerlerinde kalmıştır. Aynı iki videoda v6_1_ep50 (%81,61 ve %77,66; +28,0 ve +31,3 puan; μLRP@0.50: 66,82 ve 59,02) ile v5_2_2_1_ep50 (%82,52 ve %79,00; +28,9 ve +32,7 puan) çok büyük sıçramalar yapmıştır. Parametresiz 8bit_minmax_1_ep50 de bu iki videoda +17,1 ve +22,5 puan artış göstermiştir. Buna karşılık 11.005 GT kutusu içeren yoğun kentsel video-SCiKdG3MqZfiE292B (428 kare) sekansında tüm modeller %28,60–29,78 bandında neredeyse eşitlenmiştir. 256 boş GT karesi bulunan video-5RSrbWYu9eokv5bvR sekansında ise v6_1_ep50 yalnızca 9 yanlış pozitif (FPPI=0,0219) üretmiştir. Bağımsız küme sayısının n=6 ile sınırlı kalması (iki yönlü tam permütasyonda teorik alt sınır p = 2/2^6 = 0,03125), bu yüksek sekanslar arası fark altında istatistiksel gücü kısıtlar.
+Şekil 6'daki video kırılımı, güven aralığının neden bu kadar geniş çıktığını açıklar. Düşük kontrastlı gece sahneleri içeren video-4FRnNpmSmwktFJKjg (338 kare) ve video-vbrSzr4vFTm5QwuGH (208 kare) videolarında 8bit_jpg_1_ep50 %53,65 ve %46,35 mAP@0.5:0.95 değerlerinde kalmıştır. Aynı iki videoda v6_1_ep50 (%81,61 ve %77,66; +28,0 ve +31,3 puan; μLRP@0.50: 66,82 ve 59,02) ile v5_2_2_1_ep50 (%82,52 ve %79,00; +28,9 ve +32,7 puan) belirgin artışlar kaydetmiştir. Parametresiz 8bit_minmax_1_ep50 de bu iki videoda +17,1 ve +22,5 puan artış göstermiştir. Buna karşılık 11.005 GT kutusu içeren yoğun kentsel video-SCiKdG3MqZfiE292B (428 kare) sekansında tüm modeller %28,60–29,78 bandında neredeyse eşitlenmiştir. 256 boş GT karesi bulunan video-5RSrbWYu9eokv5bvR sekansında ise v6_1_ep50 yalnızca 9 yanlış pozitif (FPPI=0,0219) üretmiştir. Bağımsız küme sayısının n=6 ile sınırlı kalması (iki yönlü tam permütasyonda teorik alt sınır p = 2/2^6 = 0,03125), bu yüksek sekanslar arası fark altında istatistiksel gücü kısıtlar.
 
 Şekil 6. Bağımsız 6 gerçek 16-bit test videosunda bireysel mAP@0.5:0.95 dağılımı (sol) ve video-kümeli eşleştirilmiş bootstrap %95 güven aralıkları (sağ).
 
 7.5. Mimari Ödünleşim ve Literatür Bağlamı
 
-Tablo 10'a göre iki öğrenilebilir ön-katman farklı ödünleşimler sunar, aşırı HDR dilimlerinde ise parametresiz doğrusal min–max tabanı güçlü bir çıta oluşturur. v5.2.2.1 (toplam 28.212 parametre: 27.722 SpatialHDRUNet + 490 S-eğrisi/ton eşleme), uzamsal bağlam kapasitesi sayesinde genel mAP@0.5 (%40,87), mAP@0.5:0.95 (%25,83; best_molrp: %26,91), moLRP-Score (24,07) ve hotspot_top10 (%23,07) metriklerinde liderdir. Buna karşılık robust_hdr_top20 (%25,34) ve high_dr_top20 (%15,68) mAP değerlerinde 0 parametreli 8bit_minmax_1_ep50 birinci sıradadır.
+Tablo 10'a göre iki öğrenilebilir ön-katman farklı ödünleşimler sunar. Aşırı HDR dilimlerinde ise parametresiz doğrusal min–max tabanı güçlü bir çıta oluşturur. v5.2.2.1 (toplam 28.212 parametre: 27.722 SpatialHDRUNet + 490 S-eğrisi/ton eşleme), uzamsal bağlam kapasitesi sayesinde genel mAP@0.5 (%40,87), mAP@0.5:0.95 (%25,83; best_molrp: %26,91), moLRP-Score (24,07) ve hotspot_top10 (%23,07) metriklerinde liderdir. Buna karşılık robust_hdr_top20 (%25,34) ve high_dr_top20 (%15,68) mAP değerlerinde 0 parametreli 8bit_minmax_1_ep50 birinci sıradadır.
 
 v6.1 mimarisi ise 29 parametreyle v5.2.2.1'den ~973 kat daha hafiftir ve GTX 1660 Ti'da ön-katman ileri geçişi 6,33 ms sürer (medyan 6,31 ms; 157,9 FPS). Sabit eşikli operasyonel dengede öne çıkan model de budur (Test μLRP@0.50: 27,78; normal_dr_bottom50 μLRP@0.50: 51,15). v5.2.2.1'e göre 495 daha az yanlış pozitif (3.633 vs 4.128) ve en düşük konumlandırma hatasını (481 LOC) üretir. Ancak 8-bit JPG tabanına kıyasla +143 fazla yanlış pozitif (3.633 vs 3.490) ve daha yüksek yaya kaçırma oranı (%23,78 vs %21,59) verir. Yani v6.1'in yanlış alarm avantajı JPG'ye değil, uzamsal v5.2.2.1 modeline karşıdır.
 
@@ -375,7 +375,7 @@ Deneysel bulguların sınırlarını netleştirmek için çalışmanın dört te
 
 8.3. Gelecek Çalışmalar ve Uygulama Önerileri
 
-Mevcut sonuçlar ve belirlenen kısıtlar ışığında, bundan sonraki aşamalar için dört çalışma ekseni önerilir:
+Deney bulguları ve mevcut kısıtlar doğrultusunda sonraki adımlar dört başlıkta toplanmıştır:
 
 1. Dondurulmuş-Başlangıç Ablasyonu ve Yaya Odaklı Ayarlama: Yeni hesaplama bütçesi sağlandığında ilk olarak v6_1_frozen_init ablasyonu ile 8bit_clahe ve yüzdelik kırpma (P1–P99) referans deneyleri tamamlanmalıdır. Bu deneyler, 29 parametreli ön-katmandaki etkinin ne kadarının sabit 16-bit işleme yapısından, ne kadarının uçtan uca gradyan güncellemesinden geldiğini netleştirecektir. Ayrıca yaya (person) MR⁻² kaçırma oranını (özellikle ayrışmanın açıldığı 0,1–1,0 FPPI bandında) düşürmek için yaya sınıfı odaklı kayıp ağırlıklandırması ve DR-Gate eşik ayarı incelenmelidir.
 
@@ -387,7 +387,7 @@ Mevcut sonuçlar ve belirlenen kısıtlar ışığında, bundan sonraki aşamala
 
 PROJENİN SÜRDÜRÜLEBİLİR KALKINMA İLE İLİŞKİSİ
 
-Sürdürülebilir kalkınma, bugünün ihtiyaçlarını gelecek kuşakların kaynaklarını tüketmeden karşılamayı amaçlar ve ekonomik, toplumsal ve çevresel boyutları birlikte ele alır. Birleşmiş Milletler tarafından 2015'te kabul edilen 17 Sürdürülebilir Kalkınma Amacı (SDG), mühendislik projelerinin teknik başarım yanında insan güvenliği ve kaynak verimliliği açısından da değerlendirilmesini gerektirir. Ders kapsamındaki sürdürülebilir kalkınma seminerinde aktarılan BM 2024 verilerine göre küresel hedeflerin gerisinde kalınmış ve ortalama sıcaklık artışı sanayi öncesi dönemin yaklaşık 1,45°C üzerine çıkmıştır. Bu nedenle yapay zekâ ve görüntü işleme projelerinde daha hafif, düşük kaynak tüketimli çözümler geliştirmek önem kazanmıştır.
+Birleşmiş Milletler'in 2015'te kabul ettiği 17 Sürdürülebilir Kalkınma Amacı (SDG), mühendislik tasarımlarının teknik başarım yanında insan güvenliği ve kaynak kullanımı açısından da değerlendirilmesini gerektirir. BM 2024 SDG Raporu [16], küresel hedeflerin gerisinde kalındığını ve ortalama sıcaklık artışının sanayi öncesi dönemin yaklaşık 1,45°C üzerine çıktığını bildirir. Bu tablo, görüntü işleme ve yapay zekâ çalışmalarında daha hafif, düşük kaynak tüketimli çözümler geliştirmeyi öne çıkarır.
 
 TermalHDR projesinde ağır dedektör omurgalarına geçmek veya kamera donanımını yenilemek yerine, mevcut 14/16-bit ham LWIR verisini 29 parametreli (v6.1, 6,33 ms) hafif bir ön-katmanla işlemek hedeflenmiştir. Projenin ilgili BM Sürdürülebilir Kalkınma Amaçları ile eşleşmesi Tablo 11'de özetlenmiştir.
 
@@ -429,11 +429,11 @@ TSE standardizasyon çerçevesinde gönüllülük esasına dayanan standartlar (
 
 PROJENİN SAĞLIK, ÇEVRE ve GÜVENLİK ÜZERİNDEKİ ETKİLERİ
 
-Yapay zekâ destekli algılama sistemlerinin sahada güvenle kullanılabilmesi için insan sağlığı, çevre ve fonksiyonel güvenlik üzerindeki etkileri birlikte değerlendirilmelidir. Bu bölümde TermalHDR yaklaşımı söz konusu üç başlık altında incelenmiştir.
+TermalHDR yaklaşımının saha kullanımına yönelik etkileri aşağıda insan sağlığı ve İSG, çevre ve fonksiyonel güvenlik başlıklarıyla ele alınmıştır.
 
 Sağlık ve İş Sağlığı–Güvenliği (İSG) Üzerindeki Etkiler
 
-Projenin kullandığı uzun dalga kızılötesi (LWIR, 8–14 µm) termal kameralar pasif sensörlerdir. Ortama lazer (LiDAR), elektromanyetik dalga (radar) veya iyonlaştırıcı ışınım yaymazlar. Bu nedenle insan sağlığı veya göz güvenliği açısından aktif radyasyon riski oluşturmazlar. Ders kapsamındaki iş sağlığı ve güvenliği seminerinde paylaşılan ILO (yılda 395 milyon iş kazası) ve 2025 SGK verileri (766.039 iş kazası, 1.931 ölüm) iş kazalarının boyutunu ortaya koyar. İş güvenliği literatüründe sıkça anılan Heinrich kuralına göre de kazaların büyük bölümü (%88 emniyetsiz davranış, %10 emniyetsiz durum) önlenebilir niteliktedir. TermalHDR sistemi, gece sürüşünde, sisli/dumanlı ortamlarda ve sıcak makine veya egzoz gibi yüksek dinamik aralıklı arka planların önünde yaya ve çalışan görünürlüğünü korumaya yardımcı olarak trafik ve iş kazalarını azaltmayı hedefler.
+Projenin kullandığı uzun dalga kızılötesi (LWIR, 8–14 µm) termal kameralar pasif sensörlerdir. Ortama lazer (LiDAR), elektromanyetik dalga (radar) veya iyonlaştırıcı ışınım yaymazlar. Bu nedenle insan sağlığı veya göz güvenliği açısından aktif radyasyon riski oluşturmazlar. Ders kapsamındaki iş sağlığı ve güvenliği seminerinde paylaşılan ILO [17] (yılda 395 milyon iş kazası) ve 2025 SGK verileri [18] (766.039 iş kazası, 1.931 ölüm) iş kazalarının boyutunu ortaya koyar. İş güvenliği literatüründe sıkça anılan Heinrich kuralına [19] göre de kazaların büyük bölümü (%88 emniyetsiz davranış, %10 emniyetsiz durum) önlenebilir niteliktedir. TermalHDR sistemi, gece sürüşünde, sisli/dumanlı ortamlarda ve sıcak makine veya egzoz gibi yüksek dinamik aralıklı arka planların önünde yaya ve çalışan görünürlüğünü korumaya yardımcı olarak trafik ve iş kazalarını azaltmayı hedefler.
 
 Çevre Üzerindeki Etkiler
 
@@ -475,9 +475,17 @@ KAYNAKÇA
 
 [15] Dollár, P., Wojek, C., Schiele, B. ve Perona, P. (2012). Pedestrian Detection: An Evaluation of the State of the Art, IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI), 34(4), 743–761, doi:10.1109/TPAMI.2011.155.
 
+[16] United Nations. (2024). The Sustainable Development Goals Report 2024, United Nations Department of Economic and Social Affairs (UN DESA), New York, https://unstats.un.org/sdgs/report/2024/.
+
+[17] International Labour Organization (ILO). (2023). A Call for Safer and Healthier Working Environments, International Labour Office, Geneva.
+
+[18] Sosyal Güvenlik Kurumu (SGK). (2025). İş Kazası ve Meslek Hastalığı İstatistikleri (Ders İSG Semineri Verileri), T.C. Sosyal Güvenlik Kurumu, Ankara.
+
+[19] Heinrich, H. W. (1931). Industrial Accident Prevention: A Scientific Approach, McGraw-Hill, New York.
+
 ---
 
-## Tablolar (Düz Markdown Dökümü)
+## TABLOLAR (Düz Metin Özeti)
 
 ### Tablo #1
 
@@ -538,9 +546,9 @@ KAYNAKÇA
 |---|---|---|
 | D1. Veri Bölünmesi | Rastgele kare bölünmesinde doğrulama kümesindeki 117/117 video sekansının (1.465/1.465 kare) eğitim kümesiyle çakıştığı ve skorları yapay şişirdiği doğrulandı. | Teledyne FLIR resmi sunucusundan eksik images_thermal_val (1.144 kare) ve video_thermal_test (3.749 kare) CRC32 doğrulamasıyla indirildi; video sızıntısız 3-split ve sekans-bazlı bölme zorunluluğu getirildi. |
 | D2. v6.0 → v6.1 Mimari Revizyon | v6.0 analizinde 31×31 yerel bloğun etkisiz kaldığı (0,0237), üç parametrenin üst/alt sınıra dayandığı ve sondaki y_sharp germesinin dar-DR sahneleri bozduğu saptandı. | LearnableYChromaHDRv61 (29 param) tasarlandı: etkisiz blok ve y_sharp kaldırıldı, DR-Gate artık karışımı ve vektörize CDF eklendi. GTX 1660 Ti ölçümünde (FP32, B=1, 512×640, sentetik 14-bit dağılım) ileri geçiş 11,21 ms'den 6,33 ms'ye (%43,5 hızlanma; ileri+geri 28,16 → 19,84 ms, %29,5) indi. |
-| D3. LRP Eşiği ve Adil Seçim | Değerlendirme kodunda 0,25 güven eşiğinin uLRP@0.50 olarak etiketlendiği ve farklı epoch/soğutma karşılaştırmalarının yanıltıcı olduğu görüldü. | lrp_conf_threshold=0.50 parametresi ayrıldı, eşikten bağımsız en iyi moLRP kaydı eklendi ve 4 modelin tamamı soğutmasız özdeş 50-epoch takvimine alındı. |
+| D3. LRP Eşiği ve Adil Seçim | Değerlendirme kodunda 0,25 güven eşiğinin uLRP@0.50 olarak etiketlendiği ve farklı epoch/cooldown karşılaştırmalarının yanıltıcı olduğu görüldü. | lrp_conf_threshold=0.50 parametresi ayrıldı, eşikten bağımsız en iyi moLRP kaydı eklendi ve 4 modelin tamamı cooldown eklenmeden özdeş 50-epoch takvimine alındı. |
 | D4. Düzenlileştirme Hatası | Palet düzenlileştirme kaybının hem katman içinde hem eğitim döngüsünde çift çarpıldığı (0,02×0,01=0,0002) kod incelemesinde tespit edildi. | Eğitim döngüsüne ön-ölçekleme kontrolü eklenerek çift ölçekleme hatası kapatıldı. |
-| D5. İstatistiksel Test | Kare-bazlı bootstrap analizinin ardışık video kareleri arasındaki bağımlılığı ihmal ettiği, ilk p-değerinin permütasyon testi olmadığı ve sıfır-GT videolarda MR^-2 değerinin 0,0 yazıldığı belirlendi. | Video kümesi düzeyinde eşleştirilmiş bootstrap, eşleştirilmiş küme tam permütasyon p-değeri ve sıfır-GT için N/A koruması eklendi; düzeltmeler 21/21 birim testiyle doğrulandı. |
+| D5. İstatistiksel Test | Kare-bazlı bootstrap analizinin ardışık video kareleri arasındaki bağımlılığı ihmal ettiği, ilk p-değerinin permütasyon testi olmadığı ve sıfır-GT videolarda MR⁻² değerinin 0,0 yazıldığı belirlendi. | Video kümesi düzeyinde eşleştirilmiş bootstrap, eşleştirilmiş küme tam permütasyon p-değeri ve sıfır-GT için N/A koruması eklendi; düzeltmeler 21/21 birim testiyle doğrulandı. |
 | D6. Test Verisi 8-Bit Kusuru | Final testi öncesi bit-derinliği kontrolü, Teledyne FLIR ADAS v2 test arşivindeki 2/8 videonun (1.598/3.749 kare = %42,6) gerçek 16-bit yerine 8-bit (0–255) TIFF olarak kaydedildiğini yakaladı. | TIFF başlık tabanlı yüksek-bit filtresi ve 2.151 kare / 6 video doğrulama kontrolü eklendi; ön-kayıt belgesi güncellenerek test sıfır sızıntıyla donduruldu. |
 
 ### Tablo #7
@@ -585,18 +593,18 @@ KAYNAKÇA
 | BM SDG Amacı | İlgili Alt Hedef | TermalHDR Projesinin Somut Katkısı |
 |---|---|---|
 | SDG 3: Sağlıklı ve Kaliteli Yaşam | Hedef 3.6 (Trafik kazası ölümlerinin azaltılması) | Gece, sis, duman ve sıcak-noktalı (HDR) sürüş koşullarında yaya ve bisikletli (VRU) tespit güvenilirliğini koruma potansiyeli sunarak önlenebilir trafik ölümleri ve yaralanmaların azaltılmasına katkı sağlamayı hedefler. |
-| SDG 9: Sanayi, Yenilikçilik ve Altyapı | Hedef 9.4 ve 9.5 (Kaynak-verimli yenilikçi teknoloji) | Ağır omurga büyütme veya kapalı-kutu ISP yongası yerine 29 parametreli açık kaynak yazılım ön-katmanı ile düşük maliyetli, yüksek verimli bir algılama inovasyonu sunar. |
-| SDG 11: Sürdürülebilir Şehirler ve Topluluklar | Hedef 11.2 (Güvenli ve erişilebilir ulaşım sistemleri) | Akıllı şehir ulaşımı, toplu taşıma ve sürücü destek sistemlerinde (ADAS) düşük görünürlükte savunmasız yol kullanıcılarının tespitine destek olarak kentsel ulaşım güvenliğini güçlendirmeyi hedefler. |
+| SDG 9: Sanayi, Yenilikçilik ve Altyapı | Hedef 9.4 ve 9.5 (Kaynak-verimli yenilikçi teknoloji) | Ağır omurga büyütme veya kapalı-kutu ISP yongası yerine 29 parametreli açık kaynak yazılım ön-katmanıyla ek donanım gerektirmeyen düşük maliyetli bir algılama katmanı sağlar. |
+| SDG 11: Sürdürülebilir Şehirler ve Topluluklar | Hedef 11.2 (Güvenli ve erişilebilir ulaşım sistemleri) | Toplu taşıma ve sürücü destek sistemlerinde (ADAS) düşük görünürlüklü koşullarda yaya ve bisikletli tespitini destekleyerek şehir içi yol güvenliğine katkı sunmayı amaçlar. |
 | SDG 12: Sorumlu Üretim ve Tüketim | Hedef 12.2 (Doğal kaynakların verimli kullanımı) | Mevcut LWIR kameralardan ve orta seviye gömülü GPU'lardan yazılım katmanıyla ek bilgi çıkarma potansiyeli sunarak donanım yenileme ihtiyacını ve elektronik atık (e-atık) oluşumunu azaltmayı hedefler. |
 | SDG 13: İklim Eylemi | Hedef 13.1 ve 13.2 (Düşük karbon ve iklim direnci) | Hafif ön-katman yapısı (6,33 ms, 29 param) hesaplama kaynaklarını verimli kullanma potansiyeli taşır. Enerji tüketimi ve karbon ayak izi üzerindeki gerçek etkinin ise ayrıca ölçülmesi gerekir. İHA tabanlı güneş santrali (GES) sıcak-nokta denetimi ve orman yangını erken tespiti, hedef saha doğrulaması gerektiren olası kullanım alanlarıdır. |
 
 ### Tablo #12
 
-| Tez Bölümleri | Tezin Benzerlik Oranı (%) | Maksimum Oran (%) |
+| Rapor Bölümleri | Raporun Benzerlik Oranı (%) | Maksimum Oran (%) |
 |---|---|---|
 | Giriş | [Turnitin sonrası yazılacak] | 30 |
 | Kuramsal Temeller | [Turnitin sonrası yazılacak] | 30 |
 | Materyal ve Metot | [Turnitin sonrası yazılacak] | 35 |
 | Araştırma Bulguları ve Tartışma | [Turnitin sonrası yazılacak] | 20 |
 | Sonuçlar | [Turnitin sonrası yazılacak] | 20 |
-| Tezin Geneli | [Turnitin sonrası yazılacak] | 25 |
+| Raporun Geneli | [Turnitin sonrası yazılacak] | 25 |
